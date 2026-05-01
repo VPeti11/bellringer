@@ -4,7 +4,7 @@ Scroll down for english
 
 A Bellringer egy Go nyelven írt, terminálos és webes felülettel rendelkező időzített csengő- és relévezérlő rendszer, amely Raspberry Pi Pico soros kommunikációval és opcionális MP3 lejátszással működik.
 
-Letöltés: https://github.com/VPeti11/bellringer/archive/refs/heads/main.zip ,  vagy használd a telepítőt az installer/ mappában
+Letöltés: [ITT](https://git.scariff.hu/vpeti/bellringer/archive/main.zip) ,  vagy használd a telepítőt az installer/ mappában
 
 ---
 
@@ -163,7 +163,7 @@ VPETI
 
 Bellringer is a Go-based terminal and web-controlled scheduled bell and relay control system that works with Raspberry Pi Pico serial communication and optional MP3 playback.
 
-Download: https://github.com/VPeti11/bellringer/archive/refs/heads/main.zip , or use the setup in the installer/ folder
+Download: [HERE](https://git.scariff.hu/vpeti/bellringer/archive/main.zip) , or use the setup in the installer/ folder
 
 ---
 
