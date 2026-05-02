@@ -119,12 +119,12 @@ func scheduler() {
 				short := shortTimes[t]
 				shortTimesMu.RUnlock()
 				if short {
-					if enabled && !eStop {
+					if enabled && !eStop && canRunNow() {
 						go triggerPulseOnceal()
 					}
 
 				} else {
-					if enabled && !eStop {
+					if enabled && !eStop && canRunNow() {
 						go triggerPulseOnce()
 					}
 				}
@@ -210,12 +210,7 @@ func SetHigh() {
 	if bellRinging {
 		return
 	}
-	if !pulseMode {
-		if !canRunNow() {
-			addLog("Hétvégi csengés tiltva")
-			return
-		}
-	}
+
 	statusText = "HIGH"
 	addLog("GPIO -> HIGH")
 	jelKuldes("HIGH")

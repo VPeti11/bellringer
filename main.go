@@ -65,7 +65,7 @@ func main() {
 			pages.SwitchToPage("scheduled")
 			app.SetFocus(pages)
 		}).
-		AddItem(tr("EMERGENCY STOP", "VÉSZLEÁLLÍTÁS"), "", 'x', func() {
+		AddItem(tr("EMERGENCY STOP TOGGLE", "VÉSZLEÁLLÍTÁS KAPCSOLÓ"), "", 'x', func() {
 			go emergencyStop()
 		})
 
@@ -149,25 +149,53 @@ func main() {
 			eventStr = tr("no event", "nincs esemény")
 		}
 
+		enabledStr := tr("True", "Igen")
+		if !enabled {
+			enabledStr = tr("False", "Nem")
+		}
+
+		weekendStr := tr("True", "Be")
+		if !enableWeekend {
+			weekendStr = tr("False", "Ki")
+		}
+
+		pulseStr := tr("True", "Be")
+		if !pulseMode {
+			pulseStr = tr("False", "Ki")
+		}
+
+		webStr := tr("True", "Be")
+		if !webEnabled {
+			webStr = tr("False", "Ki")
+		}
+
 		statusBar.SetText(fmt.Sprintf(
 			"[yellow]%s:[white] %s  "+
-				"[green]%s:[white]%v (%s:%v)  "+
-				"[blue]%s:[white]%v  "+
+				"[green]%s:[white]%s (%s:%s)  "+
+				"[blue]%s:[white]%s  "+
 				"[red]%s:[white]%s  "+
-				"[yellow]Web:[white]%v  "+
+				"[yellow]Web:[white]%s  "+
 				"[purple]File:[white] %s",
 
 			tr("Time", "Idő"), now.Format("15:04:05"),
-			tr("Enabled", "Engedélyezve"), enabled,
-			tr("Weekend", "Hétvége"), enableWeekend,
-			tr("Pulse", "Impulzus"), pulseMode,
+			tr("Enabled", "Engedélyezve"), enabledStr,
+			tr("Weekend", "Hétvége"), weekendStr,
+			tr("Pulse", "Impulzus"), pulseStr,
 			tr("Status", "Állapot"), statusText,
-			webEnabled,
+			webStr,
 			currentTimeFile,
 		))
 
+		var eStopStatus string
+		if eStop {
+			eStopStatus = tr("True", "Be")
+		} else {
+			eStopStatus = tr("False", "Ki")
+		}
+
 		nextEventWidget.SetText(fmt.Sprintf(
-			"[cyan]%s:[white] %s [magenta]%s:[white] %s",
+			"[red]%s:[white] %s [cyan]%s:[white] %s [magenta]%s:[white] %s",
+			tr("Emergency", "Vész"), eStopStatus,
 			tr("Next", "Következő"), eventStr,
 			tr("Next ring", "Köv. csengés"), countdown,
 		))
