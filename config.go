@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"go.bug.st/serial/enumerator"
 	"golang.org/x/crypto/bcrypt"
@@ -12,70 +13,103 @@ import (
 )
 
 func configurate() {
-	var configPath = "config.br"
-
-	if _, err := os.Stat(configPath); err == nil {
-		loadAllConfig(configPath)
+	if configExists() {
+		loadAllConfig()
 		return
 	}
 
 	reader := bufio.NewReader(os.Stdin)
 
+	selectLanguage(reader)
+	askSerialPort(reader)
+	configureWeb(reader)
+	askShortTimes(reader)
+
+	saveAllConfig()
+	loadAllConfig()
+	clearScreen()
+}
+
+func configExists() bool {
+	_, err := os.Stat(configPath)
+	return err == nil
+}
+
+func selectLanguage(reader *bufio.Reader) {
 	fmt.Println("Select language / Válassz nyelvet:")
 	fmt.Println("1. English")
 	fmt.Println("2. Magyar")
 	fmt.Print("Choice/Választás (1/2): ")
-	langInput, _ := reader.ReadString('\n')
-	langInput = strings.TrimSpace(langInput)
 
-	engVal := "0"
-	if langInput == "1" {
-		engVal = "1"
-		useEnglish = true
-	} else {
-		useEnglish = false
+	input, _ := reader.ReadString('\n')
+	input = strings.TrimSpace(input)
+
+	useEnglish = (input == "1")
+}
+
+func configureWeb(reader *bufio.Reader) {
+	webEnabled = askBool(reader,
+		tr("\nEnable web server? (true/false) [true]: ",
+			"\nEngedélyezze a web szervert? (true/false) [true]: "),
+		true,
+	)
+
+	webPort = askString(reader,
+		tr("Web server port [8074]: ", "Port a web szerverhez [8074]: "),
+		"8074",
+	)
+
+	webUsername = askString(reader,
+		tr("Username [admin]: ", "Felhasználónév [admin]: "),
+		"admin",
+	)
+
+	webPasswordHash = askPassword(reader,
+		tr("Password [1234]: ", "Jelszó [1234]: "),
+		"1234",
+	)
+}
+
+func askShortTimes(reader *bufio.Reader) {
+	fmt.Print(tr(
+		"\nDo you want to add short times? (y/n): ",
+		"\nAkarsz rövid időket hozzáadni? (y/n): ",
+	))
+
+	choice, _ := reader.ReadString('\n')
+	choice = strings.TrimSpace(strings.ToLower(choice))
+
+	if choice != "y" && choice != "yes" {
+		return
 	}
 
-	askSerialPort(reader)
+	fmt.Print(tr(
+		"Enter times (HH:MM:SS, separated by comma): ",
+		"Adj meg időket (HH:MM:SS, vesszővel elválasztva): ",
+	))
 
-	fmt.Print(tr("\nEnable web server? (true/false) [true]: ", "\nEngedélyezze a web szervert? (true/false) [true]: "))
-	enabledInput, _ := reader.ReadString('\n')
-	enabledInput = strings.TrimSpace(enabledInput)
-	if enabledInput == "" {
-		enabledInput = "true"
-	}
-	webEnabled = (enabledInput == "true")
+	input, _ := reader.ReadString('\n')
+	input = strings.TrimSpace(input)
 
-	fmt.Print(tr("Web server port [8074]: ", "Port a web szerverhez [8074]: "))
-	portInput, _ := reader.ReadString('\n')
-	portInput = strings.TrimSpace(portInput)
-	if portInput == "" {
-		portInput = "8074"
-	}
-	webPort = portInput
-
-	fmt.Print(tr("Username [admin]: ", "Felhasználónév [admin]: "))
-	userInput, _ := reader.ReadString('\n')
-	userInput = strings.TrimSpace(userInput)
-	if userInput == "" {
-		userInput = "admin"
-	}
-	webUsername = userInput
-
-	fmt.Print(tr("Password [1234]: ", "Jelszó [1234]: "))
-	bytePassword, err := term.ReadPassword(int(os.Stdin.Fd()))
-	fmt.Println()
-
-	password := "1234"
-	if err == nil && len(bytePassword) > 0 {
-		password = strings.TrimSpace(string(bytePassword))
+	if input == "" {
+		return
 	}
 
-	hash, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
-	webPasswordHash = string(hash)
+	times := strings.Split(input, ",")
 
-	saveAllConfig(engVal, configPath)
-	clearScreen()
+	shortTimesMu.Lock()
+	defer shortTimesMu.Unlock()
+
+	for _, t := range times {
+		t = strings.TrimSpace(t)
+
+		if _, err := time.Parse("15:04:05", t); err != nil {
+			addLog(tr("Invalid time: ", "Hibás idő: ") + t)
+			continue
+		}
+
+		shortTimes[t] = true
+	}
 }
 
 func askSerialPort(reader *bufio.Reader) {
@@ -118,54 +152,158 @@ func askSerialPort(reader *bufio.Reader) {
 	}
 }
 
-func loadAllConfig(configPath string) {
+func askString(reader *bufio.Reader, prompt, def string) string {
+	fmt.Print(prompt)
+	input, _ := reader.ReadString('\n')
+	input = strings.TrimSpace(input)
+
+	if input == "" {
+		return def
+	}
+	return input
+}
+
+func askBool(reader *bufio.Reader, prompt string, def bool) bool {
+	fmt.Print(prompt)
+	input, _ := reader.ReadString('\n')
+	input = strings.TrimSpace(input)
+
+	if input == "" {
+		return def
+	}
+	return input == "true"
+}
+
+func askPassword(reader *bufio.Reader, prompt, def string) string {
+	fmt.Print(prompt)
+
+	bytePassword, err := term.ReadPassword(int(os.Stdin.Fd()))
+	fmt.Println()
+
+	password := def
+	if err == nil && len(bytePassword) > 0 {
+		password = strings.TrimSpace(string(bytePassword))
+	}
+
+	hash, _ := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	return string(hash)
+}
+
+func loadAllConfig() {
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		return
 	}
 
+	toggleMu.Lock()
+	toggleQueue = nil
+	toggleMu.Unlock()
+
 	lines := strings.Split(string(data), "\n")
+
+	newShortTimes := map[string]bool{}
+
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
+
 		parts := strings.SplitN(line, "=", 2)
 		if len(parts) != 2 {
 			continue
 		}
+
 		key, value := parts[0], parts[1]
 
 		switch key {
 		case "eng":
 			useEnglish = (value == "1")
+
 		case "serial_port":
 			KivalasztottPort = value
 			noserial = (value == "no")
+
 		case "web_enabled":
 			webEnabled = (value == "true")
+
 		case "web_port":
 			webPort = value
+
 		case "web_username":
 			webUsername = value
+
 		case "web_password_hash":
 			webPasswordHash = value
+
+		case "short":
+			if value != "" {
+				newShortTimes[value] = true
+			}
+
+		case "scheduled":
+			parts := strings.Split(value, ",")
+			if len(parts) != 2 {
+				continue
+			}
+
+			dt := parts[0]
+			st := parts[1]
+
+			parsedTime, err := time.ParseInLocation("060102 150405", dt, time.Local)
+			if err != nil {
+				continue
+			}
+
+			state := st == "1"
+
+			toggleMu.Lock()
+			toggleQueue = append(toggleQueue, ScheduledToggle{
+				Time:  parsedTime,
+				State: state,
+			})
+			toggleMu.Unlock()
 		}
 	}
+
+	shortTimesMu.Lock()
+	shortTimes = newShortTimes
+	shortTimesMu.Unlock()
 }
 
-func saveAllConfig(engVal string, configPath string) {
-	if engVal == "" {
+func saveAllConfig() {
+	var engVal string
+	if useEnglish {
+		engVal = "1"
+	} else {
 		engVal = "0"
-		if useEnglish {
-			engVal = "1"
-		}
 	}
 
 	content := fmt.Sprintf(
 		"eng=%s\nserial_port=%s\nweb_enabled=%t\nweb_port=%s\nweb_username=%s\nweb_password_hash=%s\n",
 		engVal, KivalasztottPort, webEnabled, webPort, webUsername, webPasswordHash,
 	)
+
+	shortTimesMu.RLock()
+	for t := range shortTimes {
+		content += fmt.Sprintf("short=%s\n", t)
+	}
+	shortTimesMu.RUnlock()
+
+	toggleMu.Lock()
+	for _, t := range toggleQueue {
+		state := "0"
+		if t.State {
+			state = "1"
+		}
+
+		content += fmt.Sprintf(
+			"scheduled=%s,%s\n",
+			t.Time.Format("060102 150405"),
+			state,
+		)
+	}
+	toggleMu.Unlock()
 
 	os.WriteFile(configPath, []byte(content), 0644)
 }

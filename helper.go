@@ -19,45 +19,6 @@ func canTriggerRing() bool {
 	return true
 }
 
-func loadShortTimes() {
-	file, err := os.Open("short.txt")
-	if err != nil {
-		return
-	}
-	defer file.Close()
-
-	newMap := map[string]bool{}
-
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		t := strings.TrimSpace(scanner.Text())
-		if t == "" {
-			continue
-		}
-		newMap[t] = true
-	}
-
-	shortTimesMu.Lock()
-	shortTimes = newMap
-	shortTimesMu.Unlock()
-}
-
-func saveShortTimes() {
-	file, err := os.Create("short.txt")
-	if err != nil {
-		addLog("short.txt mentési hiba: " + err.Error())
-		return
-	}
-	defer file.Close()
-
-	shortTimesMu.RLock()
-	defer shortTimesMu.RUnlock()
-
-	for t := range shortTimes {
-		file.WriteString(t + "\n")
-	}
-}
-
 func getNextEvent() (string, time.Time, bool) {
 
 	if !enabled {
@@ -346,12 +307,6 @@ func listAllFiles() []string {
 		}
 	}
 	return files
-}
-
-func canRunNow() bool {
-	weekday := time.Now().Weekday()
-	isWeekend := weekday == time.Saturday || weekday == time.Sunday
-	return !isWeekend || enableWeekend
 }
 
 func clearScreen() {

@@ -119,12 +119,12 @@ func scheduler() {
 				short := shortTimes[t]
 				shortTimesMu.RUnlock()
 				if short {
-					if enabled && !eStop && canRunNow() {
+					if enabled && !eStop {
 						go triggerPulseOnceal()
 					}
 
 				} else {
-					if enabled && !eStop && canRunNow() {
+					if enabled && !eStop {
 						go triggerPulseOnce()
 					}
 				}
@@ -142,14 +142,6 @@ func toggleScheduler() {
 		nowStr := nowTime.Format("060102 150405")
 
 		toggleMu.Lock()
-
-		for i := len(toggleQueue) - 1; i >= 0; i-- {
-
-			if toggleQueue[i].Time.Before(nowTime) && toggleQueue[i].Time.Format("060102 150405") != nowStr {
-				addLog("Expired task removed: " + toggleQueue[i].Time.Format("06-01-02 15:04:05"))
-				toggleQueue = append(toggleQueue[:i], toggleQueue[i+1:]...)
-			}
-		}
 
 		var executedIndex = -1
 		var taskToExecute *ScheduledToggle
