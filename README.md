@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Bellringer – csengő / relé vezérlő rendszer
 
 Scroll down for english
@@ -646,4 +645,3 @@ CC-BY-NC-ND 4.0 (https://creativecommons.org/licenses/by-nc-nd/4.0/deed.en), thi
 
 VPETI
 Öveges Technical School
->>>>>>> dev
