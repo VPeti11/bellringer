@@ -12,8 +12,8 @@ import (
 
 const (
 	ProgramName = "bellringer"
-	AuthorName  = "VPeti11"
-	GitRepoURL  = "https://github.com/VPeti11/bellringer.git"
+	AuthorName  = "VPeti"
+	GitRepoURL  = "https://git.scariff.hu/vpeti/bellringer.git"
 )
 
 var lang = "en"
