@@ -14,7 +14,6 @@ import (
 func main() {
 	configurate()
 	loadTimesFromFile(currentTimeFile)
-	loadShortTimes()
 
 	if webEnabled {
 		go startWebServer()
@@ -39,9 +38,14 @@ func main() {
 			}
 		}).
 		AddItem("4. "+tr("Dev console - ADMIN ONLY", "Dev konzol - CSAK KEZELŐNEK"), "", '4', func() { pages.SwitchToPage("dev"); app.SetFocus(pages) }).
+		AddItem("5. "+tr("Short ring times", "Rövid csengés időpontok"), "", '5', func() {
+			pages.SwitchToPage("shorttimes")
+			app.SetFocus(pages)
+		}).
 		AddItem("6. "+tr("Schedule selection", "Időzítés választás"), "", '6', func() { pages.SwitchToPage("filemenu"); app.SetFocus(pages) }).
-		AddItem("7. "+tr("Weekend ringing", "Hétvégén csengessen"), "", '7', func() {
-			enableWeekend = !enableWeekend
+		AddItem("7. "+tr("Scheduled ON/OFF times", "Időzített BE/KI kapcsolások"), "", '7', func() {
+			pages.SwitchToPage("scheduled")
+			app.SetFocus(pages)
 		}).
 		AddItem("8. "+tr("Long ring", "Hosszú csengés"), "", '8', func() { go triggerPulseOnce() }).
 		AddItem("9. "+tr("Short ring", "Rövid csengés"), "", '9', func() { go triggerPulseOnceal() }).
@@ -53,19 +57,11 @@ func main() {
 				stopWebServer()
 			}
 		}).
-		AddItem("11. "+tr("Short ring times", "Rövid csengés időpontok"), "", 'r', func() {
-			pages.SwitchToPage("shorttimes")
-			app.SetFocus(pages)
-		}).
-		AddItem("12. "+tr("Date overrides", "Dátum felülírások-ok"), "", 'o', func() {
+		AddItem("11. "+tr("Date overrides", "Dátum felülírások-ok"), "", 'o', func() {
 			pages.SwitchToPage("overrides")
 			app.SetFocus(pages)
 		}).
-		AddItem("13. "+tr("Scheduled ON/OFF times", "Időzített BE/KI kapcsolások"), "", 's', func() {
-			pages.SwitchToPage("scheduled")
-			app.SetFocus(pages)
-		}).
-		AddItem(tr("EMERGENCY STOP", "VÉSZLEÁLLÍTÁS"), "", 'x', func() {
+		AddItem(tr("EMERGENCY STOP TOGGLE", "VÉSZLEÁLLÍTÁS KAPCSOLÓ"), "", 'x', func() {
 			go emergencyStop()
 		})
 
@@ -149,25 +145,47 @@ func main() {
 			eventStr = tr("no event", "nincs esemény")
 		}
 
+		enabledStr := tr("True", "Igen")
+		if !enabled {
+			enabledStr = tr("False", "Nem")
+		}
+
+		pulseStr := tr("True", "Be")
+		if !pulseMode {
+			pulseStr = tr("False", "Ki")
+		}
+
+		webStr := tr("True", "Be")
+		if !webEnabled {
+			webStr = tr("False", "Ki")
+		}
+
 		statusBar.SetText(fmt.Sprintf(
 			"[yellow]%s:[white] %s  "+
-				"[green]%s:[white]%v (%s:%v)  "+
-				"[blue]%s:[white]%v  "+
+				"[green]%s:[white]%s "+
+				"[blue]%s:[white]%s  "+
 				"[red]%s:[white]%s  "+
-				"[yellow]Web:[white]%v  "+
+				"[yellow]Web:[white]%s  "+
 				"[purple]File:[white] %s",
 
 			tr("Time", "Idő"), now.Format("15:04:05"),
-			tr("Enabled", "Engedélyezve"), enabled,
-			tr("Weekend", "Hétvége"), enableWeekend,
-			tr("Pulse", "Impulzus"), pulseMode,
+			tr("Enabled", "Engedélyezve"), enabledStr,
+			tr("Pulse", "Impulzus"), pulseStr,
 			tr("Status", "Állapot"), statusText,
-			webEnabled,
+			webStr,
 			currentTimeFile,
 		))
 
+		var eStopStatus string
+		if eStop {
+			eStopStatus = tr("True", "Be")
+		} else {
+			eStopStatus = tr("False", "Ki")
+		}
+
 		nextEventWidget.SetText(fmt.Sprintf(
-			"[cyan]%s:[white] %s [magenta]%s:[white] %s",
+			"[red]%s:[white] %s [cyan]%s:[white] %s [magenta]%s:[white] %s",
+			tr("Emergency", "Vész"), eStopStatus,
 			tr("Next", "Következő"), eventStr,
 			tr("Next ring", "Köv. csengés"), countdown,
 		))
@@ -207,7 +225,7 @@ func shortTimesMenu() tview.Primitive {
 		SetText(tr(" [ENTER] add | [d] delete | [u] refresh | [TAB] switch | [ESC] back", " [ENTER] hozzáadás | [d] törlés | [u] frissítés | [TAB] váltás | [ESC] vissza"))
 
 	refresh := func() {
-		loadShortTimes()
+		loadAllConfig()
 		list.Clear()
 
 		shortTimesMu.RLock()
@@ -223,7 +241,7 @@ func shortTimesMenu() tview.Primitive {
 		shortTimesMu.Lock()
 		shortTimes[t] = true
 		shortTimesMu.Unlock()
-		saveShortTimes()
+		saveAllConfig()
 		refresh()
 	}
 
@@ -231,7 +249,7 @@ func shortTimesMenu() tview.Primitive {
 		shortTimesMu.Lock()
 		delete(shortTimes, t)
 		shortTimesMu.Unlock()
-		saveShortTimes()
+		saveAllConfig()
 		refresh()
 	}
 
@@ -737,6 +755,7 @@ func scheduledMenu() tview.Primitive {
 			addLog(tr("Error: ", "Hiba: ") + err.Error())
 			return
 		}
+		saveAllConfig()
 		refresh()
 	}
 
@@ -752,6 +771,8 @@ func scheduledMenu() tview.Primitive {
 
 		toggleQueue = append(toggleQueue[:index], toggleQueue[index+1:]...)
 		toggleMu.Unlock()
+
+		saveAllConfig()
 
 		addLog(tr("Deleted: ", "Törölve: ") + removed.Time.Format("06-01-02 15:04:05"))
 

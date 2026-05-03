@@ -143,14 +143,6 @@ func toggleScheduler() {
 
 		toggleMu.Lock()
 
-		for i := len(toggleQueue) - 1; i >= 0; i-- {
-
-			if toggleQueue[i].Time.Before(nowTime) && toggleQueue[i].Time.Format("060102 150405") != nowStr {
-				addLog("Expired task removed: " + toggleQueue[i].Time.Format("06-01-02 15:04:05"))
-				toggleQueue = append(toggleQueue[:i], toggleQueue[i+1:]...)
-			}
-		}
-
 		var executedIndex = -1
 		var taskToExecute *ScheduledToggle
 
@@ -210,12 +202,7 @@ func SetHigh() {
 	if bellRinging {
 		return
 	}
-	if !pulseMode {
-		if !canRunNow() {
-			addLog("Hétvégi csengés tiltva")
-			return
-		}
-	}
+
 	statusText = "HIGH"
 	addLog("GPIO -> HIGH")
 	jelKuldes("HIGH")

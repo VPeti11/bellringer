@@ -21,7 +21,6 @@ var (
 	enabled         = true
 	pulseMode       = false
 	pulseRunning    = false
-	enableWeekend   = false
 	statusText      = "LOW"
 
 	currentTimeFile = "idobeall1.txt"
@@ -69,6 +68,8 @@ var (
 
 	toggleQueue []ScheduledToggle
 	toggleMu    sync.Mutex
+
+	configPath = "config.br"
 )
 
 type ScheduledToggle struct {

@@ -101,7 +101,6 @@ const htmlPage = `
         <h3>Vezérlés</h3>
         <button onclick="send('/api/toggle')">BE / KI Kapcsolás</button>
         <button onclick="send('/api/pulse')">IMPULZUS MÓD</button>
-        <button onclick="send('/api/weekend')">HÉTVÉGI ÜZEMMÓD</button>
         <hr style="border:0; border-top:1px solid #333;">
         <button onclick="send('/api/ring')">CSENGÉS (Rövid)</button>
         <button onclick="send('/api/ring-long')">CSENGÉS (Hosszú)</button>
@@ -194,7 +193,6 @@ const htmlPage = `
             "<b>ÁLLAPOT:</b> " + data.status + "<br>" +
             "<b>ÜZEM:</b> " + (data.enabled ? "<span style='color:#0f0'>AKTÍV</span>" : "<span style='color:#f00'>TILTVA</span>") + "<br>" +
             "<b>IMPULZUS:</b> " + (data.pulseMode ? "BE" : "KI") + "<br>" +
-            "<b>HÉTVÉGE:</b> " + (data.weekend ? "IGEN" : "NEM") + "<br>" +
             "<b>FÁJL:</b> " + data.currentFile + "<br><hr>" +
             "<b>KÖVETKEZŐ:</b> " + data.nextEvent + "<br>" +
             "<b>VISSZASZÁMLÁLÁS:</b> <span style='font-size:1.2em; color:#bb86fc;'>" + data.countdown + "</span>";
@@ -629,7 +627,6 @@ const htmlPageEng = `
         <button onclick="send('/api/low')">LOW</button>
         <button onclick="send('/api/toggle')">ENABLE / DISABLE</button>
         <button onclick="send('/api/pulse')">PULSE MODE</button>
-        <button onclick="send('/api/weekend')">WEEKEND MODE</button>
         <hr style="border:0; border-top:1px solid #333;">
         <button onclick="send('/api/ring')">RING (Short)</button>
         <button onclick="send('/api/ring-long')">RING (Long)</button>
@@ -733,7 +730,6 @@ function renderStatus(data) {
         "<b>STATUS:</b> " + data.status + "<br>" +
         "<b>ENABLED:</b> " + (data.enabled ? "<span style='color:#0f0'>ON</span>" : "<span style='color:#f00'>OFF</span>") + "<br>" +
         "<b>PULSE:</b> " + data.pulseMode + "<br>" +
-        "<b>WEEKEND:</b> " + data.weekend + "<br>" +
         "<b>FILE:</b> " + data.currentFile + "<br><hr>" +
         "<b>NEXT:</b> " + data.nextEvent + "<br>" +
         "<b>COUNTDOWN:</b> <span style='color:#bb86fc'>" + data.countdown + "</span>";
@@ -1134,7 +1130,6 @@ func startWebServer() {
 			"pulseMode":   pulseMode,
 			"status":      statusText,
 			"time":        time.Now().Format("15:04:05"),
-			"weekend":     enableWeekend,
 			"currentFile": currentTimeFile,
 			"schedules":   schedules,
 
@@ -1322,14 +1317,6 @@ func startWebServer() {
 		w.Write([]byte("ok"))
 	}))
 
-	mux.HandleFunc("/api/weekend", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		addLog("WEB: HÉTVÉGE KAPCSOLÓ")
-		enableWeekend = !enableWeekend
-		addLog(fmt.Sprintf("WEB: hétvége -> %v", enableWeekend))
-		app.QueueUpdateDraw(func() {})
-		w.Write([]byte("ok"))
-	}))
-
 	mux.HandleFunc("/api/short-times", authHandler(func(w http.ResponseWriter, r *http.Request) {
 
 		shortTimesMu.RLock()
@@ -1359,7 +1346,7 @@ func startWebServer() {
 		shortTimes[timeStr] = true
 		shortTimesMu.Unlock()
 
-		saveShortTimes()
+		saveAllConfig()
 
 		addLog("WEB: rövid idő hozzáadva " + timeStr)
 
@@ -1374,7 +1361,7 @@ func startWebServer() {
 		delete(shortTimes, t)
 		shortTimesMu.Unlock()
 
-		saveShortTimes()
+		loadAllConfig()
 
 		addLog("WEB: rövid idő törölve " + t)
 
@@ -1637,7 +1624,6 @@ func broadcastStatus() {
 		"pulseMode":   pulseMode,
 		"status":      statusText,
 		"time":        time.Now().Format("15:04:05"),
-		"weekend":     enableWeekend,
 		"currentFile": currentTimeFile,
 		"nextEvent":   eventStr,
 		"countdown":   countdown,
