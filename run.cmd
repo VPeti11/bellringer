@@ -1,3 +1,3 @@
 @echo off
-start ConEmu.exe bellringer.exe
+start ConEmu.exe console.cmd
 exit
