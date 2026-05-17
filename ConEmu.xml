@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <key name="Software">
 	<key name="ConEmu">
-		<key name=".Vanilla" modified="2026-05-13 20:33:17" build="230724">
+		<key name=".Vanilla" modified="2026-05-17 19:26:05" build="230724">
 			<value name="StartType" type="hex" data="02"/>
 			<value name="CmdLine" type="string" data=""/>
 			<value name="StartTasksFile" type="string" data=""/>
@@ -45,6 +45,7 @@
 				<value name="MinimizeRestore" type="dword" data="000011c0"/>
 			</key>
 			<value name="CmdLineHistory" type="multi">
+				<line data="console.cmd"/>
 				<line data="bellringer.exe"/>
 				<line data="Z:\letoltes\main\bellringer\bellringer.exe"/>
 			</value>

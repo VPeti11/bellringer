@@ -90,6 +90,50 @@ const htmlPage = `
 .delete-btn:hover {
     background: #b71c1c;
 }
+
+.role-select {
+    width: 100%;
+    margin-bottom: 10px;
+
+    background: #1a1a2e;        /* dark base */
+    color: #eae6ff;             /* light text */
+    border: 1px solid #6c5ce7;  /* purple accent */
+    border-radius: 8px;
+
+    padding: 10px 12px;
+    font-size: 14px;
+
+    outline: none;
+
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+
+    cursor: pointer;
+}
+
+.role-select:hover {
+    border-color: #a29bfe;
+    box-shadow: 0 0 8px rgba(108, 92, 231, 0.4);
+}
+
+.role-select:focus {
+    border-color: #a29bfe;
+    box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.25);
+}
+
+.role-select option {
+    background: #1a1a2e;
+    color: #eae6ff;
+}
+
+.card {
+    background: #0f0f1a;
+    color: #eae6ff;
+    border: 1px solid rgba(108, 92, 231, 0.25);
+    border-radius: 12px;
+    padding: 16px;
+}
 </style>
 </head>
 <body>
@@ -166,6 +210,24 @@ const htmlPage = `
     <button onclick="addToggle()">Ütemezés hozzáadása</button>
 
     <div id="toggleList" class="list-box"></div>
+</div>
+
+<div class="card">
+    <h3>Felhasználók</h3>
+
+    <input id="newUsername" placeholder="Felhasználónév">
+
+    <select id="newRole" class="role-select">
+    <option value="viewer">Viewer</option>
+    <option value="operator">Operator</option>
+    <option value="admin">Admin</option>
+</select>
+
+    <input id="newPassword" type="password" placeholder="Jelszó">
+
+    <button onclick="addUser()">Felhasználó hozzáadása</button>
+
+    <div id="usersList" class="list-box"></div>
 </div>
 
 </div>
@@ -409,6 +471,79 @@ function initWS() {
     ws.onmessage = (event) => renderStatus(JSON.parse(event.data));
     ws.onclose = () => setTimeout(initWS, 3000);
 }
+    async function loadUsers() {
+    try {
+        const res = await fetch('/api/users');
+        const data = await res.json();
+
+        let html = "";
+
+        for (let i = 0; i < data.length; i++) {
+            const u = data[i];
+
+            html +=
+                "<div class='time-item'>" +
+                    "<span>" + u.username + " (" + u.role + ")</span>" +
+                    "<button class='small-btn' onclick=\"deleteUser('" + u.username + "')\">X</button>" +
+                "</div>";
+        }
+
+        document.getElementById('usersList').innerHTML = html;
+
+    } catch (err) {
+        console.error("loadUsers failed:", err);
+        document.getElementById('usersList').innerHTML =
+            "<div style='color:red'>Failed to load users</div>";
+    }
+}
+
+async function addUser() {
+    const username = document.getElementById('newUsername').value.trim();
+    const password = document.getElementById('newPassword').value.trim();
+    const role = document.getElementById('newRole').value;
+
+    if (!username || !password) {
+        alert("Adj meg felhasználónevet és jelszót!");
+        return;
+    }
+
+    let res = await fetch(
+        '/api/add-user?' +
+        'username=' + encodeURIComponent(username) +
+        '&password=' + encodeURIComponent(password) +
+        '&role=' + encodeURIComponent(role)
+    );
+
+    let txt = await res.text();
+
+    if (txt !== "ok") {
+        alert(txt);
+        return;
+    }
+
+    document.getElementById('newUsername').value = "";
+    document.getElementById('newPassword').value = "";
+
+    loadUsers();
+}
+
+async function deleteUser(username) {
+    if (!confirm("Törlöd ezt a felhasználót?")) return;
+
+    let res = await fetch(
+        '/api/delete-user?username=' +
+        encodeURIComponent(username)
+    );
+
+    let txt = await res.text();
+
+    if (txt !== "ok") {
+        alert(txt);
+        return;
+    }
+
+    loadUsers();
+}
 
     
     setDay('Hétfő');
@@ -417,6 +552,7 @@ function initWS() {
     initWS();
     loadOverrides();
     refreshToggles();
+    loadUsers();
     
 </script>
 </body>
@@ -428,140 +564,25 @@ const htmlPageEng = `
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Bell ringer Control Panel</title>
-
+<title>Bell ringer CONTROL PANEL</title>
 <style>
-    body {
-        background: #0a0a0f;
-        color: #d0b3ff;
-        font-family: Arial, sans-serif;
-        text-align: center;
-        margin: 0;
-        padding-bottom: 80px;
-    }
-
+    body { background: #0a0a0f; color: #d0b3ff; font-family: Arial, sans-serif; text-align: center; margin: 0; padding-bottom: 80px; }
     h1 { color: #bb86fc; padding: 20px; }
-
-    .container {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 15px;
-        padding: 10px;
-    }
-
-    .card {
-        background: #12121a;
-        border: 1px solid #7c3aed;
-        border-radius: 10px;
-        padding: 20px;
-        width: 320px;
-        box-shadow: 0 0 15px #7c3aed44;
-    }
-
-    h3 {
-        border-bottom: 1px solid #7c3aed;
-        padding-bottom: 10px;
-        margin-top: 0;
-    }
-
-    button {
-        background: #1a1a2e;
-        color: #bb86fc;
-        border: 1px solid #7c3aed;
-        padding: 10px;
-        margin: 5px 0;
-        cursor: pointer;
-        width: 100%;
-        border-radius: 5px;
-        transition: 0.2s;
-    }
-
-    button:hover {
-        background: #7c3aed;
-        color: white;
-    }
-
-    input {
-        background: black;
-        color: #bb86fc;
-        border: 1px solid #7c3aed;
-        padding: 8px;
-        width: calc(100% - 20px);
-        margin-bottom: 10px;
-        border-radius: 5px;
-    }
-
-    .panic-btn {
-        position: fixed;
-        bottom: 20px;
-        right: 20px;
-        width: 60px;
-        height: 60px;
-        background: red;
-        color: white;
-        border: none;
-        border-radius: 50%;
-        font-size: 14px;
-        font-weight: bold;
-        cursor: pointer;
-        box-shadow: 0 0 15px red;
-        z-index: 9999;
-        transition: 0.3s;
-    }
-
-    .panic-btn:hover {
-        background: darkred;
-        transform: scale(1.1);
-        box-shadow: 0 0 25px red;
-    }
-
-    .time-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        background: #1a1a2e;
-        margin: 5px 0;
-        padding: 5px 10px;
-        border-radius: 4px;
-    }
-
-    .small-btn {
-        width: auto;
-        padding: 5px 10px;
-        font-size: 12px;
-        margin: 0;
-        background: #321d52;
-    }
-
-    .day-selector {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 5px;
-        margin-bottom: 10px;
-    }
-
-    .day-btn {
-        width: 40px;
-        padding: 8px 0;
-        font-size: 12px;
-    }
-
-    .active-day {
-        background: #7c3aed;
-        color: white;
-    }
-
-    #status {
-        text-align: left;
-        line-height: 1.6;
-        font-family: monospace;
-    }
-
+    .container { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; padding: 10px; }
+    .card { background: #12121a; border: 1px solid #7c3aed; border-radius: 10px; padding: 20px; width: 320px; box-shadow: 0 0 15px #7c3aed44; }
+    h3 { border-bottom: 1px solid #7c3aed; padding-bottom: 10px; margin-top: 0; }
+    button { background: #1a1a2e; color: #bb86fc; border: 1px solid #7c3aed; padding: 10px; margin: 5px 0; cursor: pointer; width: 100%; border-radius: 5px; transition: 0.2s; }
+    button:hover { background: #7c3aed; color: white; }
+    input { background: black; color: #bb86fc; border: 1px solid #7c3aed; padding: 8px; width: calc(100% - 20px); margin-bottom: 10px; border-radius: 5px; }
+    .panic-btn { position: fixed; bottom: 20px; right: 20px; width: 60px; height: 60px; background: red; color: white; border: none; border-radius: 50%; font-size: 14px; font-weight: bold; cursor: pointer; box-shadow: 0 0 15px red; z-index: 9999; transition: 0.3s; }
+    .time-item { display: flex; justify-content: space-between; align-items: center; background: #1a1a2e; margin: 5px 0; padding: 5px 10px; border-radius: 4px; }
+    .small-btn { width: auto; padding: 5px 10px; font-size: 12px; margin: 0; background: #321d52; }
+    .day-selector { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 10px; }
+    .day-btn { width: 40px; padding: 8px 0; font-size: 12px; }
+    .active-day { background: #7c3aed; color: white; }
+    #status { text-align: left; line-height: 1.6; font-family: monospace; }
     b { color: #fff; }
-
-        .flex-row {
+    .flex-row {
     display: flex;
     gap: 5px;
     margin-bottom: 10px;
@@ -612,81 +633,140 @@ const htmlPageEng = `
 .delete-btn:hover {
     background: #b71c1c;
 }
+
+.role-select {
+    width: 100%;
+    margin-bottom: 10px;
+
+    background: #1a1a2e;
+    color: #eae6ff;
+    border: 1px solid #6c5ce7;
+    border-radius: 8px;
+
+    padding: 10px 12px;
+    font-size: 14px;
+
+    outline: none;
+
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+
+    cursor: pointer;
+}
+
+.role-select:hover {
+    border-color: #a29bfe;
+    box-shadow: 0 0 8px rgba(108, 92, 231, 0.4);
+}
+
+.role-select:focus {
+    border-color: #a29bfe;
+    box-shadow: 0 0 0 3px rgba(108, 92, 231, 0.25);
+}
+
+.role-select option {
+    background: #1a1a2e;
+    color: #eae6ff;
+}
+
+.card {
+    background: #0f0f1a;
+    color: #eae6ff;
+    border: 1px solid rgba(108, 92, 231, 0.25);
+    border-radius: 12px;
+    padding: 16px;
+}
+
+.panic-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 70px;
+    height: 70px;
+
+    background: red;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: bold;
+
+    cursor: pointer;
+    box-shadow: 0 0 15px red;
+    z-index: 9999;
+    transition: 0.3s;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 1.1;
+}
 </style>
 </head>
-
 <body>
 
-<h1>Bell Ringer Control Panel</h1>
+<h1>Bell ringer CONTROL PANEL</h1>
 
 <div class="container">
-
     <div class="card">
         <h3>Control</h3>
-        <button onclick="send('/api/high')">HIGH</button>
-        <button onclick="send('/api/low')">LOW</button>
-        <button onclick="send('/api/toggle')">ENABLE / DISABLE</button>
+        <button onclick="send('/api/toggle')">ON / OFF Toggle</button>
         <button onclick="send('/api/pulse')">PULSE MODE</button>
         <hr style="border:0; border-top:1px solid #333;">
         <button onclick="send('/api/ring')">RING (Short)</button>
         <button onclick="send('/api/ring-long')">RING (Long)</button>
+        <hr style="border:0; border-top:1px solid #333;">
+        <button onclick="send('/api/high')">MANUAL HIGH</button>
+        <button onclick="send('/api/low')">MANUAL LOW</button>
     </div>
 
     <div class="card">
-        <h3>Status</h3>
+        <h3>System Status</h3>
         <div id="status">Loading...</div>
     </div>
 
     <div class="card">
-        <h3>Schedules</h3>
-
+        <h3>Scheduling</h3>
         <div class="day-selector">
-            <button class="day-btn" id="btn-Monday" onclick="setDay('Monday')">Mon</button>
-            <button class="day-btn" id="btn-Tuesday" onclick="setDay('Tuesday')">Tue</button>
-            <button class="day-btn" id="btn-Wednesday" onclick="setDay('Wednesday')">Wed</button>
-            <button class="day-btn" id="btn-Thursday" onclick="setDay('Thursday')">Thu</button>
-            <button class="day-btn" id="btn-Friday" onclick="setDay('Friday')">Fri</button>
-            <button class="day-btn" id="btn-Saturday" onclick="setDay('Saturday')">Sat</button>
-            <button class="day-btn" id="btn-Sunday" onclick="setDay('Sunday')">Sun</button>
+            <button class="day-btn" id="btn-Hétfő" onclick="setDay('Hétfő')">H</button>
+            <button class="day-btn" id="btn-Kedd" onclick="setDay('Kedd')">K</button>
+            <button class="day-btn" id="btn-Szerda" onclick="setDay('Szerda')">Sze</button>
+            <button class="day-btn" id="btn-Csütörtök" onclick="setDay('Csütörtök')">Cs</button>
+            <button class="day-btn" id="btn-Péntek" onclick="setDay('Péntek')">P</button>
+            <button class="day-btn" id="btn-Szombat" onclick="setDay('Szombat')">Szo</button>
+            <button class="day-btn" id="btn-Vasárnap" onclick="setDay('Vasárnap')">V</button>
         </div>
-
         <h4 id="currentDayDisplay">Day: Monday</h4>
-
-        <input id="timeInput" placeholder="HH:MM:SS">
+        <input id="timeInput" placeholder="HHMMSS">
         <button onclick="addTime()">Add</button>
-
-        <div id="timesList"></div>
+        <div id="timesList" style="max-height: 200px; overflow-y: auto;"></div>
     </div>
 
     <div class="card">
-        <h3>Short Rings</h3>
-
-        <input id="shortInput" placeholder="HH:MM:SS">
+        <h3>Short times</h3>
+        <input id="shortInput" placeholder="HHMMSS">
         <button onclick="addShort()">Add</button>
-
-        <div id="shortTimesList"></div>
+        <div id="shortTimesList" style="max-height: 150px; overflow-y: auto;"></div>
     </div>
 
     <div class="card">
-        <h3>File Manager</h3>
-
-        <input id="fileInput" placeholder="filename"
-            oninput="this.value = this.value.replace(/[^a-zA-Z0-9]/g, '')">
-
-        <button onclick="createFile()">Create New File</button>
-
-        <div id="filesList" style="margin-top:10px;"></div>
+        <h3>File management</h3>
+        <input id="fileInput" placeholder="new_schedule"
+       oninput="this.value = this.value.replace(/[^a-zA-Z0-9]/g, '')">
+        <button onclick="createFile()">Create new file</button>
+        <div id="filesList" style="max-height: 150px; overflow-y: auto; margin-top:10px;"></div>
     </div>
-        <div class="card">
+    <div class="card">
     <h3>Overrides</h3>
     <input id="overrideDate" placeholder="YYMMDD">
-    <input id="overrideTimes" placeholder="HH:MM:SS, ...">
+    <input id="overrideTimes" placeholder="HHMMSS, ...">
     <button onclick="addOverride()">Add</button>
     <div id="overrideList" style="max-height:200px; overflow-y:auto;"></div>
     </div>
-
-    <div class="card">
-    <h3>Scheduled ON/OFF</h3>
+<div class="card">
+    <h3>Scheduled switching</h3>
 
     <div class="flex-row">
         <input id="toggleDT" placeholder="YYMMDD HHMMSS">
@@ -701,57 +781,81 @@ const htmlPageEng = `
     <div id="toggleList" class="list-box"></div>
 </div>
 
+<div class="card">
+    <h3>Users</h3>
+
+    <input id="newUsername" placeholder="Username">
+
+    <select id="newRole" class="role-select">
+    <option value="viewer">Viewer</option>
+    <option value="operator">Operator</option>
+    <option value="admin">Admin</option>
+</select>
+
+    <input id="newPassword" type="password" placeholder="Password">
+
+    <button onclick="addUser()">Add user</button>
+
+    <div id="usersList" class="list-box"></div>
 </div>
 
-<button class="panic-btn" onclick="send('/api/emergency-stop')">
-STOP
-</button>
+</div>
+
+<button class="panic-btn" onclick="send('/api/emergency-stop')">EMERGENCY<br>STOP</button>
 
 <script>
-let currentDay = "Monday";
+    let currentDay = "Hétfő";
 
-function send(url) {
-    fetch(url).then(() => update());
-}
+    function send(url) {
+        fetch(url).then(() => update());
+    }
 
-function setDay(day) {
-    currentDay = day;
+    function setDay(day) {
+        currentDay = day;
+        document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active-day'));
+        document.getElementById('btn-' + day).classList.add('active-day');
+        document.getElementById("currentDayDisplay").innerText = "Day: " + day;
+        loadTimes();
+    }
 
-    document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active-day'));
-    document.getElementById('btn-' + day).classList.add('active-day');
+    function renderStatus(data) {
+        document.getElementById('status').innerHTML = 
+            "<b>TIME:</b> " + data.time + "<br>" +
+            "<b>STATUS:</b> " + data.status + "<br>" +
+            "<b>MODE:</b> " + (data.enabled ? "<span style='color:#0f0'>ACTIVE</span>" : "<span style='color:#f00'>DISABLED</span>") + "<br>" +
+            "<b>PULSE:</b> " + (data.pulseMode ? "ON" : "OFF") + "<br>" +
+            "<b>FILE:</b> " + data.currentFile + "<br><hr>" +
+            "<b>NEXT:</b> " + data.nextEvent + "<br>" +
+            "<b>COUNTDOWN:</b> <span style='font-size:1.2em; color:#bb86fc;'>" + data.countdown + "</span>";
+    }
 
-    document.getElementById("currentDayDisplay").innerText = "Day: " + day;
-    loadTimes();
-}
+    async function update() {
+        try {
+            let res = await fetch('/api/status');
+            let data = await res.json();
+            renderStatus(data);
+        } catch (e) { console.error("Status update error", e); }
+    }
 
-function renderStatus(data) {
-    document.getElementById('status').innerHTML =
-        "<b>TIME:</b> " + data.time + "<br>" +
-        "<b>STATUS:</b> " + data.status + "<br>" +
-        "<b>ENABLED:</b> " + (data.enabled ? "<span style='color:#0f0'>ON</span>" : "<span style='color:#f00'>OFF</span>") + "<br>" +
-        "<b>PULSE:</b> " + data.pulseMode + "<br>" +
-        "<b>FILE:</b> " + data.currentFile + "<br><hr>" +
-        "<b>NEXT:</b> " + data.nextEvent + "<br>" +
-        "<b>COUNTDOWN:</b> <span style='color:#bb86fc'>" + data.countdown + "</span>";
-}
-
-async function update() {
-    let res = await fetch('/api/status');
+async function loadOverrides() {
+    let res = await fetch('/api/overrides');
     let data = await res.json();
-    renderStatus(data);
-}
-async function addOverride() {
-    let date = document.getElementById('overrideDate').value;
-    let times = document.getElementById('overrideTimes').value;
 
-    if (!date) return;
+    let html = "";
+    Object.keys(data).forEach(d => {
+        let times = data[d];
 
-    await fetch('/api/add-override?date=' + date + '&times=' + encodeURIComponent(times));
+        let t = (times.length === 0)
+            ? "NONE (disabled)"
+            : times.join(", ");
 
-    document.getElementById('overrideDate').value = "";
-    document.getElementById('overrideTimes').value = "";
+        html += '<div class="time-item">' +
+            '<span>' + d + ' → ' + t + '</span>' +
+            '<button class="small-btn" onclick="deleteOverride(\'' + d + '\')">Delete</button>' +
+            '</div>';
+    });
 
-    loadOverrides();
+    document.getElementById('overrideList').innerHTML = html;
 }
 
 async function addOverride() {
@@ -769,102 +873,98 @@ async function addOverride() {
 }
 
     async function deleteOverride(date) {
-    if (!confirm("Will you delete the overwrite?: " + date + "?")) return;
+    if (!confirm("Delete this override: " + date + "?")) return;
 
     await fetch('/api/delete-override?date=' + date);
     loadOverrides();
     }
 
+    async function loadTimes() {
+        let res = await fetch('/api/times');
+        let data = await res.json();
+        let list = data[currentDay] || [];
+        let html = "";
+        list.sort().forEach(t => {
+            html += '<div class="time-item"><span>' + t + '</span><button class="small-btn" onclick="deleteTime(\'' + t + '\')">Delete</button></div>';
+        });
+        document.getElementById('timesList').innerHTML = html;
+    }
 
-async function loadTimes() {
-    let res = await fetch('/api/times');
-    let data = await res.json();
+    async function addTime() {
+        let t = document.getElementById('timeInput').value;
+        if(!t) return;
+        await fetch('/api/add-time?day=' + currentDay + '&t=' + t);
+        document.getElementById('timeInput').value = "";
+        loadTimes();
+    }
 
-    let list = data[currentDay] || [];
-    let html = "";
+    async function deleteTime(t) {
+        if(confirm('Delete this time: ' + t + '?')) {
+            await fetch('/api/delete-time?day=' + currentDay + '&t=' + t);
+            loadTimes();
+        }
+    }
 
-    list.sort().forEach(t => {
-        html += "<div class='time-item'>" +
-            "<span>" + t + "</span>" +
-            "<button class='small-btn' onclick=\\\"deleteTime('" + t + "')\\\">X</button>" +
-            "</div>";
-    });
+    async function loadShortTimes() {
+        let res = await fetch('/api/short-times');
+        let data = await res.json();
+        let html = "";
+        data.sort().forEach(t => {
+            html += '<div class="time-item"><span>' + t + '</span><button class="small-btn" onclick="deleteShort(\'' + t + '\')">X</button></div>';
+        });
+        document.getElementById('shortTimesList').innerHTML = html;
+    }
 
-    document.getElementById('timesList').innerHTML = html;
-}
+    async function addShort() {
+        let t = document.getElementById('shortInput').value;
+        await fetch('/api/add-short-time?t=' + t);
+        document.getElementById('shortInput').value = "";
+        loadShortTimes();
+    }
 
-async function addTime() {
-    let t = document.getElementById('timeInput').value;
-    if (!t) return;
+    async function deleteShort(t) {
+        await fetch('/api/delete-short-time?t=' + t);
+        loadShortTimes();
+    }
 
-    await fetch('/api/add-time?day=' + currentDay + '&t=' + t);
+    async function loadFiles() {
+        let res = await fetch('/api/files');
+        let data = await res.json();
+        let html = "";
+        data.forEach(f => {
+            html += '<div class="time-item"><span style="font-size:0.9em">' + f + '</span><button class="small-btn" onclick="loadFile(\'' + f + '\')">Load</button></div>';
+        });
+        document.getElementById('filesList').innerHTML = html;
+    }
 
-    document.getElementById('timeInput').value = "";
-    loadTimes();
-}
-
-async function deleteTime(t) {
-    await fetch('/api/delete-time?day=' + currentDay + '&t=' + t);
-    loadTimes();
-}
-
-async function loadShortTimes() {
-    let res = await fetch('/api/short-times');
-    let data = await res.json();
-
-    let html = "";
-    data.sort().forEach(t => {
-        html += "<div class='time-item'>" +
-            "<span>" + t + "</span>" +
-            "<button class='small-btn' onclick=\\\"deleteShort('" + t + "')\\\">X</button>" +
-            "</div>";
-    });
-
-    document.getElementById('shortTimesList').innerHTML = html;
-}
-
-async function addShort() {
-    let t = document.getElementById('shortInput').value;
-    await fetch('/api/add-short-time?t=' + t);
-    document.getElementById('shortInput').value = "";
-    loadShortTimes();
-}
-
-async function deleteShort(t) {
-    await fetch('/api/delete-short-time?t=' + t);
-    loadShortTimes();
-}
-
-async function loadFiles() {
-    let res = await fetch('/api/files');
-    let data = await res.json();
-
-    let html = "";
-    data.forEach(f => {
-        html += "<div class='time-item'>" +
-            "<span>" + f + "</span>" +
-            "<button class='small-btn' onclick=\\\"loadFile('" + f + "')\\\">LOAD</button>" +
-            "</div>";
-    });
-
-    document.getElementById('filesList').innerHTML = html;
-}
-
-async function loadFile(name) {
-    await fetch('/api/load-file?name=' + name);
-    update();
-    loadTimes();
-}
+    async function loadFile(name) {
+        await fetch('/api/load-file?name=' + name);
+        update();
+        loadTimes();
+    }
 
 async function createFile() {
-    let name = document.getElementById('fileInput').value;
+    let input = document.getElementById('fileInput');
+    let name = input.value;
+
     if (!name) return;
 
-    if (!name.endsWith('.txt')) name += '.txt';
+    
+    name = name.replace(/[^a-zA-Z0-9]/g, '');
+
+    if (!name) {
+        alert("Only letters and numbers allowed!");
+        return;
+    }
+
+    
+    if (!name.endsWith('.txt')) {
+        name += '.txt';
+    }
 
     await fetch('/api/new-file?name=' + encodeURIComponent(name));
 
-    document.getElementById('fileInput').value = "";
+    input.value = "";
     loadFiles();
 }
 
@@ -876,20 +976,20 @@ function refreshToggles() {
             listDiv.innerHTML = '';
 
             if (!data || data.length === 0) {
-                listDiv.innerHTML = '<p style="font-size: 0.8em; color: #888;">No active schedules</p>';
+                listDiv.innerHTML = '<p style="font-size: 0.8em; color: #888;">No active schedule.</p>';
                 return;
             }
 
             data.forEach((item, index) => {
                 const d = new Date(item.Time);
                 const dateStr = d.toLocaleString('hu-HU');
-                const stateText = item.State ? '<span style="color: #4caf50;">BE</span>' : '<span style="color: #f44336;">KI</span>';
+                const stateText = item.State ? '<span style="color: #4caf50;">ON</span>' : '<span style="color: #f44336;">OFF</span>';
 
                 const div = document.createElement('div');
                 div.className = "toggle-item";
                 
                 div.innerHTML = '<span>' + dateStr + ' ➔ <b>' + stateText + '</b></span>' +
-                                '<button class="delete-btn" onclick="deleteToggle(' + index + ')">Törlés</button>'
+                                '<button class="delete-btn" onclick="deleteToggle(' + index + ')">Delete</button>'
                 
                 listDiv.appendChild(div);
             });
@@ -901,7 +1001,7 @@ function addToggle() {
     const state = document.getElementById('toggleState').value;
 
     if (!dt) {
-        alert("Specify a date!");
+        alert("Enter a date! (YYMMDD HHMMSS)");
         return;
     }
 
@@ -912,13 +1012,13 @@ function addToggle() {
                 document.getElementById('toggleDT').value = '';
                 refreshToggles();
             } else {
-                alert("Hiba: " + res);
+                alert("Error: " + res);
             }
         });
 }
 
 function deleteToggle(index) {
-    if (!confirm("Are you sure you want to delete is schedule?")) return;
+    if (!confirm("Are you sure you want to delete this schedule?")) return;
 
     fetch('/api/delete-toggle?index=' + index)
         .then(response => response.text())
@@ -926,11 +1026,13 @@ function deleteToggle(index) {
             if (res === "ok") {
                 refreshToggles();
             } else {
-                alert("Hiba a törlés során: " + res);
+                alert("Error deleting schedule: " + res);
             }
         });
 }
 
+
+    
 function initWS() {
     let protocol = window.location.protocol === "https:" ? "wss://" : "ws://";
     let ws = new WebSocket(protocol + window.location.host + "/ws");
@@ -938,16 +1040,90 @@ function initWS() {
     ws.onmessage = (event) => renderStatus(JSON.parse(event.data));
     ws.onclose = () => setTimeout(initWS, 3000);
 }
+    async function loadUsers() {
+    try {
+        const res = await fetch('/api/users');
+        const data = await res.json();
 
-setDay('Monday');
-loadFiles();
-loadShortTimes();
-initWS();
-refreshToggles()
+        let html = "";
 
+        for (let i = 0; i < data.length; i++) {
+            const u = data[i];
 
+            html +=
+                "<div class='time-item'>" +
+                    "<span>" + u.username + " (" + u.role + ")</span>" +
+                    "<button class='small-btn' onclick=\"deleteUser('" + u.username + "')\">X</button>" +
+                "</div>";
+        }
+
+        document.getElementById('usersList').innerHTML = html;
+
+    } catch (err) {
+        console.error("loadUsers failed:", err);
+        document.getElementById('usersList').innerHTML =
+            "<div style='color:red'>Failed to load users</div>";
+    }
+}
+
+async function addUser() {
+    const username = document.getElementById('newUsername').value.trim();
+    const password = document.getElementById('newPassword').value.trim();
+    const role = document.getElementById('newRole').value;
+
+    if (!username || !password) {
+        alert("Enter username and password!");
+        return;
+    }
+
+    let res = await fetch(
+        '/api/add-user?' +
+        'username=' + encodeURIComponent(username) +
+        '&password=' + encodeURIComponent(password) +
+        '&role=' + encodeURIComponent(role)
+    );
+
+    let txt = await res.text();
+
+    if (txt !== "ok") {
+        alert(txt);
+        return;
+    }
+
+    document.getElementById('newUsername').value = "";
+    document.getElementById('newPassword').value = "";
+
+    loadUsers();
+}
+
+async function deleteUser(username) {
+    if (!confirm("Delete this user?")) return;
+
+    let res = await fetch(
+        '/api/delete-user?username=' +
+        encodeURIComponent(username)
+    );
+
+    let txt = await res.text();
+
+    if (txt !== "ok") {
+        alert(txt);
+        return;
+    }
+
+    loadUsers();
+}
+
+    
+    setDay('Hétfő');
+    loadFiles();
+    loadShortTimes();
+    initWS();
+    loadOverrides();
+    refreshToggles();
+    loadUsers();
+    
 </script>
-
 </body>
 </html>
 `
@@ -986,24 +1162,15 @@ body {
     text-shadow:0 0 30px rgba(255,255,255,0.6);
     transition: transform 0.15s ease;
 }
-
-#status {
-    position: fixed;
-    bottom: 10px;
-    font-size: 12px;
-    opacity: 0.6;
-}
 </style>
 </head>
 
 <body>
 
 <div id="t">--:--:--</div>
-<div id="status">Csatlakozás...</div>
 
 <script>
 const el = document.getElementById("t");
-const status = document.getElementById("status");
 
 let socket;
 
@@ -1012,17 +1179,8 @@ function connect() {
     const protocol = window.location.protocol === "https:" ? "wss://" : "ws://";
     socket = new WebSocket(protocol + window.location.host + "/nextring-ws");
 
-    socket.onopen = () => {
-        status.textContent = "Kapcsolódva";
-    };
-
     socket.onclose = () => {
-        status.textContent = "Kapcsolat megszakadt, újracsatlakozás...";
         setTimeout(connect, 2000);
-    };
-
-    socket.onerror = () => {
-        status.textContent = "Hiba a kapcsolatban...";
     };
 
     socket.onmessage = (event) => {
@@ -1035,9 +1193,7 @@ function connect() {
                 el.style.transform = "scale(1.05)";
                 setTimeout(() => el.style.transform = "scale(1)", 120);
             }
-        } catch (e) {
-            console.error("WS parse error:", e);
-        }
+        } catch (_) {}
     };
 }
 
@@ -1047,6 +1203,122 @@ connect();
 </body>
 </html>
 `
+
+const html3 = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>403 Unauthorized</title>
+
+<style>
+  :root {
+    --bg: #2E1A47;
+    --panel: #000000;
+    --text: #f2e9ff;
+    --accent: #b86bff;
+    --danger: #ff0000;
+  }
+
+  body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at top, #2E1A47, var(--bg));
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  }
+
+  .card {
+    text-align: center;
+    padding: 40px 50px;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 16px;
+    box-shadow: 0 0 40px rgba(184, 107, 255, 0.25);
+  }
+
+  h1 {
+    font-size: 64px;
+    margin: 0;
+    color: var(--danger);
+  }
+
+  p {
+    margin: 10px 0 0;
+    font-size: 18px;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+
+<body>
+  <div class="card">
+    <h1>403 Unauthorized</h1>
+    <p>BellRinger IWS</p>
+  </div>
+</body>
+</html>`
+
+func hasPermission(userRole Role, required Role) bool {
+	order := map[Role]int{
+		RoleViewer:   1,
+		RoleOperator: 2,
+		RoleAdmin:    3,
+	}
+
+	return order[userRole] >= order[required]
+}
+
+func unauthorized(w http.ResponseWriter) {
+	w.Header().Set("WWW-Authenticate", `Basic realm="BellRinger"`)
+	http.Error(w, "Unauthorized", http.StatusUnauthorized)
+}
+
+func auth(next func(http.ResponseWriter, *http.Request, WebUser)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+
+		user, pass, ok := r.BasicAuth()
+		if !ok {
+			deny(w, r)
+			return
+		}
+
+		webUsersMu.RLock()
+		defer webUsersMu.RUnlock()
+
+		for _, u := range webUsers {
+			if u.Username == user {
+				err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(pass))
+				if err == nil {
+					next(w, r, u)
+					return
+				}
+			}
+		}
+
+		deny(w, r)
+	}
+}
+
+func requireRole(u WebUser, roles ...Role) bool {
+	for _, r := range roles {
+		if u.Role == r {
+			return true
+		}
+	}
+	return false
+}
+
+func deny(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("WWW-Authenticate", `Basic realm="Bell Ringer Integrated Webserver"`)
+	w.WriteHeader(http.StatusUnauthorized)
+	fmt.Fprint(w, html3)
+}
 
 func stopWebServer() {
 	if webServer != nil {
@@ -1070,477 +1342,45 @@ func startWebServer() {
 
 	mux := http.NewServeMux()
 
-	authHandler := func(next http.HandlerFunc) http.HandlerFunc {
+	auth := func(next func(http.ResponseWriter, *http.Request, WebUser)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
+
 			user, pass, ok := r.BasicAuth()
-
-			var authErr error
-			if ok {
-				authErr = bcrypt.CompareHashAndPassword([]byte(webPasswordHash), []byte(pass))
-			}
-
-			if !ok || user != webUsername || authErr != nil {
-
-				w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
-				w.Header().Set("Content-Type", "text/html; charset=UTF-8")
-				w.WriteHeader(http.StatusUnauthorized)
-				addLog("WEB: Sikertelen belépés")
-				fmt.Fprint(w, html2)
+			if !ok {
+				deny(w, r)
 				return
 			}
 
-			next(w, r)
+			webUsersMu.RLock()
+			defer webUsersMu.RUnlock()
+
+			for _, u := range webUsers {
+				if u.Username == user {
+					err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(pass))
+					if err == nil {
+						next(w, r, u)
+						return
+					}
+				}
+			}
+
+			deny(w, r)
 		}
 	}
 
-	mux.HandleFunc("/", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html")
-
-		pageContent := tr(htmlPageEng, htmlPage)
-
-		fmt.Fprint(w, pageContent)
-	}))
-
-	mux.HandleFunc("/api/status", authHandler(func(w http.ResponseWriter, r *http.Request) {
-
-		eventStr, nextTime, ok := getNextEvent()
-
-		var countdown string
-		if ok {
-			diff := time.Until(nextTime)
-			if diff < 0 {
-				diff = 0
+	require := func(min Role, next func(http.ResponseWriter, *http.Request, WebUser)) func(http.ResponseWriter, *http.Request, WebUser) {
+		return func(w http.ResponseWriter, r *http.Request, u WebUser) {
+			if !hasPermission(u.Role, min) {
+				unauthorized(w)
+				return
 			}
-			countdown = fmt.Sprintf("%02d:%02d:%02d",
-				int(diff.Hours()),
-				int(diff.Minutes())%60,
-				int(diff.Seconds())%60,
-			)
-		} else {
-			countdown = "SOHA"
+			next(w, r, u)
 		}
-
-		if !enabled {
-			eventStr = "SOHA (tiltva)"
-			countdown = "SOHA"
-		}
-
-		data := map[string]interface{}{
-			"enabled":     enabled,
-			"pulseMode":   pulseMode,
-			"status":      statusText,
-			"time":        time.Now().Format("15:04:05"),
-			"currentFile": currentTimeFile,
-			"schedules":   schedules,
-
-			"nextEvent": eventStr,
-			"countdown": countdown,
-			"hasEvent":  ok,
-		}
-
-		json.NewEncoder(w).Encode(data)
-	}))
-	mux.HandleFunc("/api/emergency-stop", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		addLog("WEB: EMERGENCY STOP")
-		go emergencyStop()
-		w.Write([]byte("EMERGENCY STOP ACTIVATED"))
-	}))
-	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-
-		conn, err := upgrader.Upgrade(w, r, nil)
-		if err != nil {
-			return
-		}
-
-		wsMu.Lock()
-		wsClients[conn] = true
-		wsMu.Unlock()
-
-		for {
-			_, _, err := conn.ReadMessage()
-			if err != nil {
-				break
-			}
-		}
-
-		wsMu.Lock()
-		delete(wsClients, conn)
-		wsMu.Unlock()
-		conn.Close()
-	})
-	mux.HandleFunc("/api/high", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		addLog("WEB: HIGH")
-		go SetHigh()
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/ring", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		addLog("WEB: TRIGGER")
-		go triggerPulseOnceal()
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/ring-long", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		addLog("WEB: RÖVID TRIGGER")
-		go triggerPulseOnce()
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/low", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		addLog("WEB: LOW")
-		go SetLow()
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/toggle", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		addLog("WEB: KAPCSOLÁS")
-		enabled = !enabled
-		addLog(fmt.Sprintf("WEB: enabled -> %v", enabled))
-		app.QueueUpdateDraw(func() {})
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/pulse", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		addLog("WEB: PULSE")
-		pulseMode = !pulseMode
-		if pulseMode {
-			startPulse()
-		}
-		addLog(fmt.Sprintf("WEB: pulse -> %v", pulseMode))
-		app.QueueUpdateDraw(func() {})
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/times", authHandler(func(w http.ResponseWriter, r *http.Request) {
-
-		out := map[string][]string{
-			"Hétfő":     schedules[time.Monday],
-			"Kedd":      schedules[time.Tuesday],
-			"Szerda":    schedules[time.Wednesday],
-			"Csütörtök": schedules[time.Thursday],
-			"Péntek":    schedules[time.Friday],
-			"Szombat":   schedules[time.Saturday],
-			"Vasárnap":  schedules[time.Sunday],
-		}
-
-		json.NewEncoder(w).Encode(out)
-	}))
-
-	mux.HandleFunc("/api/add-time", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		dayStr := r.URL.Query().Get("day")
-		t := strings.TrimSpace(r.URL.Query().Get("t"))
-
-		parsed, err := time.Parse("15:04:05", t)
-		if err != nil {
-			http.Error(w, "invalid time format (use HH:MM:SS)", 400)
-			return
-		}
-
-		timeStr := parsed.Format("15:04:05")
-
-		var day time.Weekday
-		switch dayStr {
-		case "Hétfő":
-			day = time.Monday
-		case "Kedd":
-			day = time.Tuesday
-		case "Szerda":
-			day = time.Wednesday
-		case "Csütörtök":
-			day = time.Thursday
-		case "Péntek":
-			day = time.Friday
-		case "Szombat":
-			day = time.Saturday
-		case "Vasárnap":
-			day = time.Sunday
-		default:
-			http.Error(w, "invalid day", 400)
-			return
-		}
-
-		schedulesMu.Lock()
-
-		exists := false
-		for _, v := range schedules[day] {
-			if v == timeStr {
-				exists = true
-				break
-			}
-		}
-
-		if !exists {
-			schedules[day] = append(schedules[day], timeStr)
-		}
-
-		schedulesMu.Unlock()
-
-		if exists {
-			w.Write([]byte("exists"))
-			return
-		}
-
-		saveTimesToFile()
-
-		addLog(fmt.Sprintf("WEB: idő hozzáadva %s -> %s", dayStr, timeStr))
-
-		app.QueueUpdateDraw(func() {
-			if updateTimesMenu != nil {
-				updateTimesMenu()
-			}
-		})
-
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/files", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		files := listAllFiles()
-		json.NewEncoder(w).Encode(files)
-	}))
-
-	mux.HandleFunc("/api/new-file", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		name := r.URL.Query().Get("name")
-		if name == "" {
-			http.Error(w, "no name", 400)
-			return
-		}
-		if !strings.HasSuffix(name, ".txt") {
-			name += ".txt"
-		}
-		f, err := os.Create(name)
-		if err != nil {
-			http.Error(w, err.Error(), 500)
-			return
-		}
-		f.Close()
-		addLog("WEB: új fájl " + name)
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/short-times", authHandler(func(w http.ResponseWriter, r *http.Request) {
-
-		shortTimesMu.RLock()
-		defer shortTimesMu.RUnlock()
-
-		var list []string
-		for t := range shortTimes {
-			list = append(list, t)
-		}
-
-		json.NewEncoder(w).Encode(list)
-	}))
-
-	mux.HandleFunc("/api/add-short-time", authHandler(func(w http.ResponseWriter, r *http.Request) {
-
-		t := strings.TrimSpace(r.URL.Query().Get("t"))
-
-		parsed, err := time.Parse("15:04:05", t)
-		if err != nil {
-			http.Error(w, "invalid format", 400)
-			return
-		}
-
-		timeStr := parsed.Format("15:04:05")
-
-		shortTimesMu.Lock()
-		shortTimes[timeStr] = true
-		shortTimesMu.Unlock()
-
-		saveAllConfig()
-
-		addLog("WEB: rövid idő hozzáadva " + timeStr)
-
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/delete-short-time", authHandler(func(w http.ResponseWriter, r *http.Request) {
-
-		t := strings.TrimSpace(r.URL.Query().Get("t"))
-
-		shortTimesMu.Lock()
-		delete(shortTimes, t)
-		shortTimesMu.Unlock()
-
-		loadAllConfig()
-
-		addLog("WEB: rövid idő törölve " + t)
-
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/load-file", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		name := r.URL.Query().Get("name")
-		loadTimesFromFile(name)
-		addLog("WEB: fájl betöltve " + name)
-		app.QueueUpdateDraw(func() {
-			if updateTimesMenu != nil {
-				updateTimesMenu()
-			}
-		})
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/delete-time", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		dayStr := r.URL.Query().Get("day")
-		t := r.URL.Query().Get("t")
-
-		var day time.Weekday
-
-		switch dayStr {
-		case "Hétfő":
-			day = time.Monday
-		case "Kedd":
-			day = time.Tuesday
-		case "Szerda":
-			day = time.Wednesday
-		case "Csütörtök":
-			day = time.Thursday
-		case "Péntek":
-			day = time.Friday
-		case "Szombat":
-			day = time.Saturday
-		case "Vasárnap":
-			day = time.Sunday
-		default:
-			http.Error(w, "invalid day", 400)
-			return
-		}
-
-		schedulesMu.Lock()
-
-		var newList []string
-		for _, v := range schedules[day] {
-			if v != t {
-				newList = append(newList, v)
-			}
-
-		}
-		schedules[day] = newList
-
-		schedulesMu.Unlock()
-
-		saveTimesToFile()
-
-		addLog(fmt.Sprintf("WEB: törölve %s -> %s", day, t))
-
-		app.QueueUpdateDraw(func() {
-			if updateTimesMenu != nil {
-				updateTimesMenu()
-			}
-		})
-
-		w.Write([]byte("ok"))
-	}))
-	mux.HandleFunc("/api/add-override", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		dateStr := strings.TrimSpace(r.URL.Query().Get("date"))
-		rawTimes := strings.TrimSpace(r.URL.Query().Get("times"))
-
-		parsedDate, err := time.Parse("060102", dateStr)
-		if err != nil {
-			http.Error(w, "invalid date format", 400)
-			return
-		}
-
-		now := time.Now()
-		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-		if parsedDate.Before(today) {
-			http.Error(w, "past date not allowed", 400)
-			return
-		}
-
-		var times []string
-		if rawTimes != "" {
-			parts := strings.Split(rawTimes, ",")
-			for _, t := range parts {
-				t = strings.TrimSpace(t)
-				if _, err := time.Parse("15:04:05", t); err != nil {
-					http.Error(w, "invalid time: "+t, 400)
-					return
-				}
-				times = append(times, t)
-			}
-		}
-
-		dateOverridesMu.Lock()
-		dateOverrides[dateStr] = append(dateOverrides[dateStr], times...)
-		dateOverridesMu.Unlock()
-		saveTimesToFile()
-		addLog("WEB: override hozzáadva " + dateStr)
-		w.Write([]byte("ok"))
-	}))
-	mux.HandleFunc("/api/delete-override", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		dateStr := r.URL.Query().Get("date")
-
-		dateOverridesMu.Lock()
-		delete(dateOverrides, dateStr)
-		dateOverridesMu.Unlock()
-		saveTimesToFile()
-		addLog("WEB: override törölve " + dateStr)
-		w.Write([]byte("ok"))
-	}))
-	mux.HandleFunc("/api/overrides", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		dateOverridesMu.RLock()
-		defer dateOverridesMu.RUnlock()
-
-		json.NewEncoder(w).Encode(dateOverrides)
-	}))
-	mux.HandleFunc("/api/add-toggle", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		dtStr := strings.TrimSpace(r.URL.Query().Get("dt"))       // Formátum: 060102 150405
-		stateStr := strings.TrimSpace(r.URL.Query().Get("state")) // 1 vagy 0
-
-		t, err := time.ParseInLocation("060102 150405", dtStr, time.Local)
-		if err != nil {
-			http.Error(w, "invalid datetime format (YYMMDD HHMMSS)", 400)
-			return
-		}
-
-		if t.Before(time.Now()) {
-			http.Error(w, "past time not allowed", 400)
-			return
-		}
-
-		state := stateStr == "1"
-
-		toggleMu.Lock()
-		toggleQueue = append(toggleQueue, ScheduledToggle{
-			Time:  t,
-			State: state,
-		})
-		toggleMu.Unlock()
-
-		addLog(fmt.Sprintf("WEB: Ütemezés hozzáadva: %s -> %v", dtStr, state))
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/delete-toggle", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		idxStr := r.URL.Query().Get("index")
-		idx, err := strconv.Atoi(idxStr)
-		if err != nil {
-			http.Error(w, "invalid index", 400)
-			return
-		}
-
-		toggleMu.Lock()
-		if idx < 0 || idx >= len(toggleQueue) {
-			toggleMu.Unlock()
-			http.Error(w, "index out of range", 400)
-			return
-		}
-
-		removed := toggleQueue[idx]
-		toggleQueue = append(toggleQueue[:idx], toggleQueue[idx+1:]...)
-		toggleMu.Unlock()
-
-		addLog("WEB: Ütemezés törölve " + removed.Time.Format("06-01-02 15:04:05"))
-		w.Write([]byte("ok"))
-	}))
-
-	mux.HandleFunc("/api/toggles", authHandler(func(w http.ResponseWriter, r *http.Request) {
-		toggleMu.Lock()
-		defer toggleMu.Unlock()
-
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(toggleQueue)
+	}
+
+	mux.HandleFunc("/", auth(func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		w.Header().Set("Content-Type", "text/html; charset=UTF-8")
+		fmt.Fprint(w, tr(htmlPageEng, htmlPage))
 	}))
 
 	mux.HandleFunc("/nextring-ws", func(w http.ResponseWriter, r *http.Request) {
@@ -1582,9 +1422,455 @@ func startWebServer() {
 		fmt.Fprint(w, html2)
 	})
 
+	mux.HandleFunc("/api/status", auth(func(w http.ResponseWriter, r *http.Request, u WebUser) {
+
+		eventStr, nextTime, ok := getNextEvent()
+
+		countdown := "SOHA"
+		if ok {
+			diff := time.Until(nextTime)
+			if diff < 0 {
+				diff = 0
+			}
+			countdown = fmt.Sprintf("%02d:%02d:%02d",
+				int(diff.Hours()),
+				int(diff.Minutes())%60,
+				int(diff.Seconds())%60,
+			)
+		}
+
+		if !enabled {
+			eventStr = "SOHA (tiltva)"
+			countdown = "SOHA"
+		}
+
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"enabled":     enabled,
+			"pulseMode":   pulseMode,
+			"status":      statusText,
+			"time":        time.Now().Format("15:04:05"),
+			"currentFile": currentTimeFile,
+			"schedules":   schedules,
+			"nextEvent":   eventStr,
+			"countdown":   countdown,
+			"hasEvent":    ok,
+			"user":        u.Username,
+			"role":        u.Role,
+		})
+	}))
+
+	mux.HandleFunc("/api/ring", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		addLog("WEB: TRIGGER")
+		go triggerPulseOnceal()
+		w.Write([]byte("ok"))
+	})))
+
+	mux.HandleFunc("/api/ring-long", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		addLog("WEB: RÖVID TRIGGER")
+		go triggerPulseOnce()
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/high", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		go SetHigh()
+		w.Write([]byte("ok"))
+	})))
+
+	mux.HandleFunc("/api/low", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		go SetLow()
+		w.Write([]byte("ok"))
+	})))
+
+	mux.HandleFunc("/api/toggle", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		enabled = !enabled
+		addLog(fmt.Sprintf("WEB: enabled=%v by %s", enabled, u.Username))
+		w.Write([]byte("ok"))
+	})))
+
+	mux.HandleFunc("/api/pulse", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		pulseMode = !pulseMode
+		if pulseMode {
+			startPulse()
+		}
+		w.Write([]byte("ok"))
+	})))
+
+	mux.HandleFunc("/api/emergency-stop", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		go emergencyStop()
+		w.Write([]byte("ok"))
+	})))
+
+	mux.HandleFunc("/api/times", auth(func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		json.NewEncoder(w).Encode(map[string][]string{
+			"Hétfő":     schedules[time.Monday],
+			"Kedd":      schedules[time.Tuesday],
+			"Szerda":    schedules[time.Wednesday],
+			"Csütörtök": schedules[time.Thursday],
+			"Péntek":    schedules[time.Friday],
+			"Szombat":   schedules[time.Saturday],
+			"Vasárnap":  schedules[time.Sunday],
+		})
+	}))
+
+	mux.HandleFunc("/api/add-time", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		dayStr := r.URL.Query().Get("day")
+		t := strings.TrimSpace(r.URL.Query().Get("t"))
+
+		parsed, err := time.Parse("15:04:05", t)
+		if err != nil {
+			http.Error(w, "invalid time format", 400)
+			return
+		}
+		timeStr := parsed.Format("15:04:05")
+
+		var day time.Weekday
+		switch dayStr {
+		case "Hétfő":
+			day = time.Monday
+		case "Kedd":
+			day = time.Tuesday
+		case "Szerda":
+			day = time.Wednesday
+		case "Csütörtök":
+			day = time.Thursday
+		case "Péntek":
+			day = time.Friday
+		case "Szombat":
+			day = time.Saturday
+		case "Vasárnap":
+			day = time.Sunday
+		default:
+			http.Error(w, "invalid day", 400)
+			return
+		}
+
+		schedulesMu.Lock()
+		schedules[day] = append(schedules[day], timeStr)
+		schedulesMu.Unlock()
+
+		saveTimesToFile()
+		addLog("WEB: idő hozzáadva")
+
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/delete-time", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		dayStr := r.URL.Query().Get("day")
+		t := r.URL.Query().Get("t")
+
+		var day time.Weekday
+		switch dayStr {
+		case "Hétfő":
+			day = time.Monday
+		case "Kedd":
+			day = time.Tuesday
+		case "Szerda":
+			day = time.Wednesday
+		case "Csütörtök":
+			day = time.Thursday
+		case "Péntek":
+			day = time.Friday
+		case "Szombat":
+			day = time.Saturday
+		case "Vasárnap":
+			day = time.Sunday
+		default:
+			http.Error(w, "invalid day", 400)
+			return
+		}
+
+		schedulesMu.Lock()
+		var newList []string
+		for _, v := range schedules[day] {
+			if v != t {
+				newList = append(newList, v)
+			}
+		}
+		schedules[day] = newList
+		schedulesMu.Unlock()
+
+		saveTimesToFile()
+		addLog("WEB: törölve time")
+
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/files", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		files := listAllFiles()
+		json.NewEncoder(w).Encode(files)
+	})))
+	mux.HandleFunc("/api/new-file", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		name := r.URL.Query().Get("name")
+		if name == "" {
+			http.Error(w, "no name", 400)
+			return
+		}
+		if !strings.HasSuffix(name, ".txt") {
+			name += ".txt"
+		}
+
+		f, err := os.Create(name)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		f.Close()
+
+		addLog("WEB: new file " + name)
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/load-file", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		name := r.URL.Query().Get("name")
+
+		loadTimesFromFile(name)
+
+		addLog("WEB: loaded file")
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/short-times", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+
+		shortTimesMu.RLock()
+		defer shortTimesMu.RUnlock()
+
+		var list []string
+		for t := range shortTimes {
+			list = append(list, t)
+		}
+
+		json.NewEncoder(w).Encode(list)
+	})))
+	mux.HandleFunc("/api/add-short-time", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		t := strings.TrimSpace(r.URL.Query().Get("t"))
+
+		parsed, err := time.Parse("15:04:05", t)
+		if err != nil {
+			http.Error(w, "invalid format", 400)
+			return
+		}
+
+		timeStr := parsed.Format("15:04:05")
+
+		shortTimesMu.Lock()
+		shortTimes[timeStr] = true
+		shortTimesMu.Unlock()
+
+		saveAllConfig()
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/delete-short-time", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		t := strings.TrimSpace(r.URL.Query().Get("t"))
+
+		shortTimesMu.Lock()
+		delete(shortTimes, t)
+		shortTimesMu.Unlock()
+
+		loadAllConfig()
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/add-override", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+
+		dateStr := strings.TrimSpace(r.URL.Query().Get("date"))
+		rawTimes := strings.TrimSpace(r.URL.Query().Get("times"))
+
+		parsedDate, err := time.Parse("060102", dateStr)
+		if err != nil {
+			http.Error(w, "invalid date", 400)
+			return
+		}
+
+		if parsedDate.Before(time.Now().AddDate(0, 0, -1)) {
+			http.Error(w, "past date not allowed", 400)
+			return
+		}
+
+		var times []string
+		for _, t := range strings.Split(rawTimes, ",") {
+			t = strings.TrimSpace(t)
+			if t == "" {
+				continue
+			}
+			times = append(times, t)
+		}
+
+		dateOverridesMu.Lock()
+		dateOverrides[dateStr] = append(dateOverrides[dateStr], times...)
+		dateOverridesMu.Unlock()
+
+		saveTimesToFile()
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/delete-override", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		dateStr := r.URL.Query().Get("date")
+
+		dateOverridesMu.Lock()
+		delete(dateOverrides, dateStr)
+		dateOverridesMu.Unlock()
+
+		saveTimesToFile()
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/overrides", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		dateOverridesMu.RLock()
+		defer dateOverridesMu.RUnlock()
+
+		json.NewEncoder(w).Encode(dateOverrides)
+	})))
+	mux.HandleFunc("/api/add-toggle", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+
+		dtStr := strings.TrimSpace(r.URL.Query().Get("dt"))
+		stateStr := strings.TrimSpace(r.URL.Query().Get("state"))
+
+		t, err := time.Parse("060102 150405", dtStr)
+		if err != nil {
+			http.Error(w, "invalid datetime", 400)
+			return
+		}
+
+		state := stateStr == "1"
+
+		toggleMu.Lock()
+		toggleQueue = append(toggleQueue, ScheduledToggle{
+			Time:  t,
+			State: state,
+		})
+		toggleMu.Unlock()
+
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/delete-toggle", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+
+		idx, err := strconv.Atoi(r.URL.Query().Get("index"))
+		if err != nil {
+			http.Error(w, "invalid index", 400)
+			return
+		}
+
+		toggleMu.Lock()
+		defer toggleMu.Unlock()
+
+		if idx < 0 || idx >= len(toggleQueue) {
+			http.Error(w, "out of range", 400)
+			return
+		}
+
+		toggleQueue = append(toggleQueue[:idx], toggleQueue[idx+1:]...)
+
+		w.Write([]byte("ok"))
+	})))
+	mux.HandleFunc("/api/toggles", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+
+		toggleMu.Lock()
+		defer toggleMu.Unlock()
+
+		json.NewEncoder(w).Encode(toggleQueue)
+	})))
+
+	mux.HandleFunc("/api/users", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+
+		type SafeUser struct {
+			Username string `json:"username"`
+			Role     Role   `json:"role"`
+		}
+
+		webUsersMu.RLock()
+		defer webUsersMu.RUnlock()
+
+		out := make([]SafeUser, 0, len(webUsers))
+
+		for _, usr := range webUsers {
+			out = append(out, SafeUser{
+				Username: usr.Username,
+				Role:     usr.Role,
+			})
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(out)
+	})))
+
+	mux.HandleFunc("/api/add-user", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+
+		username := r.URL.Query().Get("username")
+		password := r.URL.Query().Get("password")
+		role := Role(r.URL.Query().Get("role"))
+
+		if username == "" || password == "" {
+			w.Write([]byte("missing fields"))
+			return
+		}
+
+		for _, usr := range webUsers {
+			if usr.Username == username {
+				w.Write([]byte("user already exists"))
+				return
+			}
+		}
+
+		hash, _ := bcrypt.GenerateFromPassword(
+			[]byte(password),
+			bcrypt.DefaultCost,
+		)
+
+		webUsers = append(webUsers, WebUser{
+			Username:     username,
+			PasswordHash: string(hash),
+			Role:         role,
+		})
+
+		saveAllConfig()
+
+		w.Write([]byte("ok"))
+
+	})))
+
+	mux.HandleFunc("/api/delete-user", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+
+		username := r.URL.Query().Get("username")
+
+		var newUsers []WebUser
+
+		for _, usr := range webUsers {
+			if usr.Username != username {
+				newUsers = append(newUsers, usr)
+			}
+		}
+
+		webUsers = newUsers
+
+		saveAllConfig()
+
+		w.Write([]byte("ok"))
+
+	})))
+
+	mux.HandleFunc("/ws", auth(func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+
+		wsMu.Lock()
+		wsClients[conn] = true
+		wsMu.Unlock()
+
+		for {
+			if _, _, err := conn.ReadMessage(); err != nil {
+				break
+			}
+		}
+
+		wsMu.Lock()
+		delete(wsClients, conn)
+		wsMu.Unlock()
+		conn.Close()
+	}))
+
 	webServer = &http.Server{
-		Addr:    "0.0.0.0:" + webPort,
-		Handler: mux,
+		Addr: "0.0.0.0:" + webPort,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+
+			w.Header().Set("Server", "BellRinger/IWS 9.0")
+			w.Header().Set("X-Backend-Server", "BellRinger/IWS 9.0")
+
+			mux.ServeHTTP(w, r)
+		}),
 	}
 
 	webOn = true

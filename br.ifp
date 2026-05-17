@@ -4,7 +4,7 @@
   <Metadata productVersion="1.6.1" projectFileVersion="2.0"/>
   <ProductInformation>
     <Name>Bellringer Legacy</Name>
-    <Version>V8.2</Version>
+    <Version>V9</Version>
     <CompanyName>VPeti11</CompanyName>
     <WebURI>https://git.scariff.hu/vpeti/bellringer</WebURI>
   </ProductInformation>
@@ -32,17 +32,18 @@
       <VisualStyle isEnabled="true"/>
     </UserInterface>
     <InstallationFiles defaultInstallationPath="&lt;ApplicationData&gt;\bellringer" isDefaultInstallationPathAlterable ="false">
-      <InstallationFile size="180 Byte" type="txt">Z:\letoltes\main\bellringer\idobeall1.txt</InstallationFile>
-      <InstallationFile size="160.8 KB" type="mp3">Z:\letoltes\main\bellringer\ring.mp3</InstallationFile>
-      <InstallationFile size="168.5 KB" type="uf2">Z:\letoltes\main\bellringer\pico\pico_gpio_serial.uf2</InstallationFile>
+      <InstallationFile size="180 Byte" type="txt">Z:\bellringer-w7\idobeall1.txt</InstallationFile>
+      <InstallationFile size="160.8 KB" type="mp3">Z:\bellringer-w7\ring.mp3</InstallationFile>
+      <InstallationFile size="168.5 KB" type="uf2">Z:\bellringer-w7\pico\pico_gpio_serial.uf2</InstallationFile>
       <InstallationFile size="66.1 KB" type="ico">Z:\br.ico</InstallationFile>
-      <InstallationFile size="11.4 MB" type="exe">Z:\letoltes\main\bellringer\bellringer.exe</InstallationFile>
-      <InstallationFile size="2.5 MB" type="exe">Z:\letoltes\main\bellringer\emu\bellringeremu.exe</InstallationFile>
-      <InstallationFile size="2.2 MB" type="exe">Z:\letoltes\main\bellringer\ConEmu.exe</InstallationFile>
-      <InstallationFile size="2.3 MB" type="map">Z:\letoltes\main\bellringer\ConEmu.map</InstallationFile>
-      <InstallationFile size="48 Byte" type="cmd">Z:\letoltes\main\bellringer\run.cmd</InstallationFile>
-      <InstallationFile size="N/A" type="[Folder]">Z:\letoltes\main\bellringer\ConEmu\</InstallationFile>
+      <InstallationFile size="11.4 MB" type="exe">Z:\bellringer-w7\bellringer.exe</InstallationFile>
+      <InstallationFile size="2.5 MB" type="exe">Z:\bellringer-w7\emu\bellringeremu.exe</InstallationFile>
+      <InstallationFile size="2.2 MB" type="exe">Z:\bellringer-w7\ConEmu.exe</InstallationFile>
+      <InstallationFile size="2.3 MB" type="map">Z:\bellringer-w7\ConEmu.map</InstallationFile>
+      <InstallationFile size="48 Byte" type="cmd">Z:\bellringer-w7\run.cmd</InstallationFile>
+      <InstallationFile size="N/A" type="[Folder]">Z:\bellringer-w7\ConEmu\</InstallationFile>
       <InstallationFile size="3.2 KB" type="xml">C:\Users\Peti\AppData\Roaming\bellringer\ConEmu.xml</InstallationFile>
+      <InstallationFile size="53 Byte" type="cmd">Z:\bellringer-w7\console.cmd</InstallationFile>
     </InstallationFiles>
     <Languages>
       <Language>English</Language>
@@ -86,7 +87,7 @@
     <Program executableFilePath="" isLaunchEnabled="false" isTerminationEnabled="false"/>
   </VisualUpdateConfiguration>
   <BuildConfiguration>
-    <SetupFilePath>Z:\letoltes\main\bellringer\installer\setup_win7.exe</SetupFilePath>
+    <SetupFilePath>Z:\bellringer-w7\installer\setup_win7.exe</SetupFilePath>
     <SetupIconPath>C:\Program Files (x86)\solicus\InstallForge\icons\super-modern.ico</SetupIconPath>
     <UninstallerIconPath>C:\Program Files (x86)\solicus\InstallForge\icons\super-modern.ico</UninstallerIconPath>
     <Compression method="0" level="2"/>
