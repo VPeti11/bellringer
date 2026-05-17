@@ -22,8 +22,13 @@ func configurate() {
 
 	selectLanguage(reader)
 	askSerialPort(reader)
+	fmt.Print(tr(
+		"1 = true, 2 = false",
+		"1 = igen, 2 = nem",
+	))
 	configureWeb(reader)
 	askShortTimes(reader)
+	askRingTime(reader)
 
 	saveAllConfig()
 	loadAllConfig()
@@ -49,8 +54,8 @@ func selectLanguage(reader *bufio.Reader) {
 
 func configureWeb(reader *bufio.Reader) {
 	webEnabled = askBool(reader,
-		tr("\nEnable web server? (true/false) [true]: ",
-			"\nEngedélyezze a web szervert? (true/false) [true]: "),
+		tr("\nEnable web server? (1/2) [1]: ",
+			"\nEngedélyezze a web szervert? (1/2) [1]: "),
 		true,
 	)
 
@@ -59,27 +64,50 @@ func configureWeb(reader *bufio.Reader) {
 		"8074",
 	)
 
-	webUsername = askString(reader,
-		tr("Username [admin]: ", "Felhasználónév [admin]: "),
-		"admin",
+	createUser := func(defUser string, role Role, defPass string) {
+		username := askString(reader,
+			tr("Username ["+defUser+"]: ",
+				"Felhasználónév ["+defUser+"]: "),
+			defUser,
+		)
+
+		passwordHash := askPassword(reader,
+			tr("Password ["+defPass+"]: ",
+				"Jelszó ["+defPass+"]: "),
+			defPass,
+		)
+
+		webUsers = append(webUsers, WebUser{
+			Username:     username,
+			PasswordHash: passwordHash,
+			Role:         role,
+		})
+	}
+
+	createUser("admin", RoleAdmin, "admin123")
+
+	addExtras := askBool(reader,
+		tr("\nAdd default viewer and operator users? (1/2) [2]: ",
+			"\nHozzáadja a néző és operátor felhasználókat? (1/2) [2]: "),
+		false,
 	)
 
-	webPasswordHash = askPassword(reader,
-		tr("Password [1234]: ", "Jelszó [1234]: "),
-		"1234",
-	)
+	if addExtras {
+		createUser("viewer", RoleViewer, "viewer123")
+		createUser("operator", RoleOperator, "operator123")
+	}
 }
 
 func askShortTimes(reader *bufio.Reader) {
 	fmt.Print(tr(
-		"\nDo you want to add short times? (y/n): ",
-		"\nAkarsz rövid időket hozzáadni? (y/n): ",
+		"\nDo you want to add short times? (1/2): ",
+		"\nAkarsz rövid időket hozzáadni? (1/2): ",
 	))
 
 	choice, _ := reader.ReadString('\n')
 	choice = strings.TrimSpace(strings.ToLower(choice))
 
-	if choice != "y" && choice != "yes" {
+	if choice != "1" {
 		return
 	}
 
@@ -152,6 +180,22 @@ func askSerialPort(reader *bufio.Reader) {
 	}
 }
 
+func askRingTime(reader *bufio.Reader) {
+	input := askString(reader,
+		tr("\nRing time in seconds [8]: ",
+			"\nCsengési idő másodpercben [8]: "),
+		"8",
+	)
+
+	sec, err := time.ParseDuration(input + "s")
+	if err != nil || sec <= 0 {
+		ringTime = 8 * time.Second
+		return
+	}
+
+	ringTime = sec
+}
+
 func askString(reader *bufio.Reader, prompt, def string) string {
 	fmt.Print(prompt)
 	input, _ := reader.ReadString('\n')
@@ -165,16 +209,25 @@ func askString(reader *bufio.Reader, prompt, def string) string {
 
 func askBool(reader *bufio.Reader, prompt string, def bool) bool {
 	fmt.Print(prompt)
+
 	input, _ := reader.ReadString('\n')
 	input = strings.TrimSpace(input)
 
 	if input == "" {
 		return def
 	}
-	return input == "true"
+
+	switch input {
+	case "1":
+		return true
+	case "2":
+		return false
+	default:
+		return def
+	}
 }
 
-func askPassword(reader *bufio.Reader, prompt, def string) string {
+func askPassword(_ *bufio.Reader, prompt, def string) string {
 	fmt.Print(prompt)
 
 	bytePassword, err := term.ReadPassword(int(os.Stdin.Fd()))
@@ -190,6 +243,7 @@ func askPassword(reader *bufio.Reader, prompt, def string) string {
 }
 
 func loadAllConfig() {
+	webUsers = nil
 	data, err := os.ReadFile(configPath)
 	if err != nil {
 		return
@@ -220,6 +274,12 @@ func loadAllConfig() {
 		case "eng":
 			useEnglish = (value == "1")
 
+		case "ring_time":
+			sec, err := time.ParseDuration(value + "s")
+			if err == nil && sec > 0 {
+				ringTime = sec
+			}
+
 		case "serial_port":
 			KivalasztottPort = value
 			noserial = (value == "no")
@@ -230,11 +290,18 @@ func loadAllConfig() {
 		case "web_port":
 			webPort = value
 
-		case "web_username":
-			webUsername = value
+		case "web_user":
+			parts := strings.Split(value, "|")
 
-		case "web_password_hash":
-			webPasswordHash = value
+			if len(parts) != 3 {
+				continue
+			}
+
+			webUsers = append(webUsers, WebUser{
+				Username:     parts[0],
+				PasswordHash: parts[1],
+				Role:         Role(parts[2]),
+			})
 
 		case "short":
 			if value != "" {
@@ -280,9 +347,23 @@ func saveAllConfig() {
 	}
 
 	content := fmt.Sprintf(
-		"eng=%s\nserial_port=%s\nweb_enabled=%t\nweb_port=%s\nweb_username=%s\nweb_password_hash=%s\n",
-		engVal, KivalasztottPort, webEnabled, webPort, webUsername, webPasswordHash,
+		"eng=%s\nserial_port=%s\nweb_enabled=%t\nweb_port=%s\n",
+		engVal,
+		KivalasztottPort,
+		webEnabled,
+		webPort,
 	)
+
+	content += fmt.Sprintf("ring_time=%d\n", int(ringTime.Seconds()))
+
+	for _, u := range webUsers {
+		content += fmt.Sprintf(
+			"web_user=%s|%s|%s\n",
+			u.Username,
+			u.PasswordHash,
+			u.Role,
+		)
+	}
 
 	shortTimesMu.RLock()
 	for t := range shortTimes {
