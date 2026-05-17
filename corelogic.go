@@ -49,10 +49,10 @@ func triggerPulseOnce() {
 	}
 
 	SetLow()
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(100 * time.Millisecond)
 
 	SetHigh()
-	sleepWithDraw(8 * time.Second)
+	sleepWithDraw(ringTime)
 
 	SetLow()
 
@@ -65,7 +65,7 @@ func triggerPulseOnceal() {
 	}
 
 	SetLow()
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(100 * time.Millisecond)
 
 	SetHigh()
 	sleepWithDraw(2 * time.Second)

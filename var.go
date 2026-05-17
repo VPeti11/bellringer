@@ -46,12 +46,10 @@ var (
 	volume             *effects.Volume
 	lastRingTime       time.Time
 
-	webServer       *http.Server
-	webOn           bool
-	webEnabled      bool
-	webPort         string
-	webUsername     string
-	webPasswordHash string
+	webServer  *http.Server
+	webOn      bool
+	webEnabled bool
+	webPort    string
 
 	shortTimesMu sync.RWMutex
 	shortTimes   = map[string]bool{}
@@ -70,6 +68,11 @@ var (
 	toggleMu    sync.Mutex
 
 	configPath = "config.br"
+
+	webUsers   []WebUser
+	webUsersMu sync.RWMutex
+
+	ringTime = 8 * time.Second
 )
 
 type ScheduledToggle struct {
@@ -84,6 +87,20 @@ var upgrader = websocket.Upgrader{
 }
 
 const (
-	debounceDuration = 15 * time.Second
-	sebesseg         = 115200
+	debounceDuration        = 15 * time.Second
+	sebesseg                = 115200
+	userKey          ctxKey = "user"
+	RoleViewer       Role   = "viewer"
+	RoleOperator     Role   = "operator"
+	RoleAdmin        Role   = "admin"
 )
+
+type Role string
+
+type ctxKey string
+
+type WebUser struct {
+	Username     string
+	PasswordHash string
+	Role         Role
+}
