@@ -1460,23 +1460,25 @@ func startWebServer() {
 	}))
 
 	mux.HandleFunc("/api/ring", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
-		addLog("WEB: TRIGGER")
+		addLog(fmt.Sprintf("WEB: api-ring - %s", u.Username))
 		go triggerPulseOnceal()
 		w.Write([]byte("ok"))
 	})))
 
 	mux.HandleFunc("/api/ring-long", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
-		addLog("WEB: RÖVID TRIGGER")
+		addLog(fmt.Sprintf("WEB: api-ring-long - %s", u.Username))
 		go triggerPulseOnce()
 		w.Write([]byte("ok"))
 	})))
 	mux.HandleFunc("/api/high", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
 		go SetHigh()
+		addLog(fmt.Sprintf("WEB: api-high - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 
 	mux.HandleFunc("/api/low", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
 		go SetLow()
+		addLog(fmt.Sprintf("WEB: api-low - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 
@@ -1491,11 +1493,13 @@ func startWebServer() {
 		if pulseMode {
 			startPulse()
 		}
+		addLog(fmt.Sprintf("WEB: api-pulse - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 
 	mux.HandleFunc("/api/emergency-stop", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
 		go emergencyStop()
+		addLog(fmt.Sprintf("WEB: api-estop - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 
@@ -1548,7 +1552,7 @@ func startWebServer() {
 		schedulesMu.Unlock()
 
 		saveTimesToFile()
-		addLog("WEB: idő hozzáadva")
+		addLog(fmt.Sprintf("WEB: api-timeadd - %s", u.Username))
 
 		w.Write([]byte("ok"))
 	})))
@@ -1588,7 +1592,7 @@ func startWebServer() {
 		schedulesMu.Unlock()
 
 		saveTimesToFile()
-		addLog("WEB: törölve time")
+		addLog(fmt.Sprintf("WEB: api-timedel - %s", u.Username))
 
 		w.Write([]byte("ok"))
 	})))
@@ -1613,7 +1617,7 @@ func startWebServer() {
 		}
 		f.Close()
 
-		addLog("WEB: new file " + name)
+		addLog(fmt.Sprintf("WEB: api-newfile - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 	mux.HandleFunc("/api/load-file", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
@@ -1621,7 +1625,7 @@ func startWebServer() {
 
 		loadTimesFromFile(name)
 
-		addLog("WEB: loaded file")
+		addLog(fmt.Sprintf("WEB: api-loadfile - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 	mux.HandleFunc("/api/short-times", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
@@ -1652,6 +1656,7 @@ func startWebServer() {
 		shortTimesMu.Unlock()
 
 		saveAllConfig()
+		addLog(fmt.Sprintf("WEB: api-shorttimeadd - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 	mux.HandleFunc("/api/delete-short-time", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
@@ -1662,6 +1667,7 @@ func startWebServer() {
 		shortTimesMu.Unlock()
 
 		loadAllConfig()
+		addLog(fmt.Sprintf("WEB: api-shorttimedel - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 	mux.HandleFunc("/api/add-override", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
@@ -1694,6 +1700,7 @@ func startWebServer() {
 		dateOverridesMu.Unlock()
 
 		saveTimesToFile()
+		addLog(fmt.Sprintf("WEB: api-addoverride - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 	mux.HandleFunc("/api/delete-override", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
@@ -1704,6 +1711,7 @@ func startWebServer() {
 		dateOverridesMu.Unlock()
 
 		saveTimesToFile()
+		addLog(fmt.Sprintf("WEB: api-deloverride - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 	mux.HandleFunc("/api/overrides", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
@@ -1731,7 +1739,7 @@ func startWebServer() {
 			State: state,
 		})
 		toggleMu.Unlock()
-
+		addLog(fmt.Sprintf("WEB: api-addtoggle - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 	mux.HandleFunc("/api/delete-toggle", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
@@ -1751,7 +1759,7 @@ func startWebServer() {
 		}
 
 		toggleQueue = append(toggleQueue[:idx], toggleQueue[idx+1:]...)
-
+		addLog(fmt.Sprintf("WEB: api-deltoggle - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
 	mux.HandleFunc("/api/toggles", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
@@ -1815,7 +1823,7 @@ func startWebServer() {
 		})
 
 		saveAllConfig()
-
+		addLog(fmt.Sprintf("WEB: api-adduser - %s", u.Username))
 		w.Write([]byte("ok"))
 
 	})))
@@ -1835,7 +1843,7 @@ func startWebServer() {
 		webUsers = newUsers
 
 		saveAllConfig()
-
+		addLog(fmt.Sprintf("WEB: api-deluser - %s", u.Username))
 		w.Write([]byte("ok"))
 
 	})))
@@ -1866,8 +1874,8 @@ func startWebServer() {
 		Addr: "0.0.0.0:" + webPort,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
-			w.Header().Set("Server", "BellRinger/IWS 9.0")
-			w.Header().Set("X-Backend-Server", "BellRinger/IWS 9.0")
+			w.Header().Set("Server", "BellRinger/IWS 9.1")
+			w.Header().Set("X-Backend-Server", "BellRinger/IWS 9.1")
 
 			mux.ServeHTTP(w, r)
 		}),
