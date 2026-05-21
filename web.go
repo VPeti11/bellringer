@@ -2,9 +2,18 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
+	"io"
 	"log"
+	"math/big"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -1871,20 +1880,73 @@ func startWebServer() {
 	}))
 
 	webServer = &http.Server{
-		Addr: "0.0.0.0:" + webPort,
+		Addr: "127.0.0.1:" + webPort,
+
+		ErrorLog: log.New(io.Discard, "", 0),
+
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
-			w.Header().Set("Server", "BellRinger/IWS 9.1")
-			w.Header().Set("X-Backend-Server", "BellRinger/IWS 9.1")
+			w.Header().Set("Server", "BellRinger/IWS 9.2 SECURE")
+			w.Header().Set("X-Backend-Server", "BellRinger/IWS 9.2 SECURE")
 
 			mux.ServeHTTP(w, r)
 		}),
+		TLSConfig: func() *tls.Config {
+
+			priv, _ := rsa.GenerateKey(rand.Reader, 2048)
+
+			serialNumber, _ := rand.Int(rand.Reader, big.NewInt(1<<62))
+
+			template := x509.Certificate{
+				SerialNumber: serialNumber,
+				Subject: pkix.Name{
+					CommonName: "127.0.0.1",
+				},
+				NotBefore: time.Now(),
+				NotAfter:  time.Now().AddDate(10, 0, 0),
+
+				KeyUsage: x509.KeyUsageKeyEncipherment |
+					x509.KeyUsageDigitalSignature,
+
+				ExtKeyUsage: []x509.ExtKeyUsage{
+					x509.ExtKeyUsageServerAuth,
+				},
+
+				IPAddresses: []net.IP{
+					net.ParseIP("127.0.0.1"),
+				},
+			}
+
+			derBytes, _ := x509.CreateCertificate(
+				rand.Reader,
+				&template,
+				&template,
+				&priv.PublicKey,
+				priv,
+			)
+
+			certPEM := pem.EncodeToMemory(&pem.Block{
+				Type:  "CERTIFICATE",
+				Bytes: derBytes,
+			})
+
+			keyPEM := pem.EncodeToMemory(&pem.Block{
+				Type:  "RSA PRIVATE KEY",
+				Bytes: x509.MarshalPKCS1PrivateKey(priv),
+			})
+
+			cert, _ := tls.X509KeyPair(certPEM, keyPEM)
+
+			return &tls.Config{
+				Certificates: []tls.Certificate{cert},
+			}
+		}(),
 	}
 
 	webOn = true
 
 	go func() {
-		if err := webServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := webServer.ListenAndServeTLS("", ""); err != nil && err != http.ErrServerClosed {
 			log.Fatal(err)
 		}
 	}()
