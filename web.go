@@ -13,7 +13,6 @@ import (
 	"io"
 	"log"
 	"math/big"
-	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -223,6 +222,8 @@ const htmlPage = `
 
 <div class="card">
     <h3>Felhasználók</h3>
+	
+
 
     <input id="newUsername" placeholder="Felhasználónév">
 
@@ -230,13 +231,23 @@ const htmlPage = `
     <option value="viewer">Viewer</option>
     <option value="operator">Operator</option>
     <option value="admin">Admin</option>
-</select>
+	</select>
 
     <input id="newPassword" type="password" placeholder="Jelszó">
 
     <button onclick="addUser()">Felhasználó hozzáadása</button>
 
     <div id="usersList" class="list-box"></div>
+	
+		<hr style="border:0; border-top:1px solid #333; margin:10px 0;">
+
+	<h4 style="margin:5px 0;">Jelszó csere (saját user)</h4>
+
+	<input id="oldPassword" type="password" placeholder="Régi jelszó">
+	<input id="newPasswordChange" type="password" placeholder="Új jelszó">
+
+	<button onclick="changePassword()">Jelszó módosítása</button>
+	
 </div>
 
 </div>
@@ -554,6 +565,34 @@ async function deleteUser(username) {
     loadUsers();
 }
 
+async function changePassword() {
+    const oldPass = document.getElementById('oldPassword').value.trim();
+    const newPass = document.getElementById('newPasswordChange').value.trim();
+
+    if (!oldPass || !newPass) {
+        alert("Add meg a régi és új jelszót!");
+        return;
+    }
+
+    let res = await fetch(
+        '/api/change-password?' +
+        'old=' + encodeURIComponent(oldPass) +
+        '&new=' + encodeURIComponent(newPass)
+    );
+
+    let txt = await res.text();
+
+    if (txt !== "ok") {
+        alert("Hiba: " + txt);
+        return;
+    }
+
+    document.getElementById('oldPassword').value = "";
+    document.getElementById('newPasswordChange').value = "";
+
+    alert("Jelszó sikeresen módosítva");
+}
+
     
     setDay('Hétfő');
     loadFiles();
@@ -806,6 +845,13 @@ const htmlPageEng = `
     <button onclick="addUser()">Add user</button>
 
     <div id="usersList" class="list-box"></div>
+	
+	<h4 style="margin:5px 0;">Password change (own user)</h4>
+
+	<input id="oldPassword" type="password" placeholder="old password">
+	<input id="newPasswordChange" type="password" placeholder="new password">
+
+	<button onclick="changePassword()">Change password</button>
 </div>
 
 </div>
@@ -1121,6 +1167,34 @@ async function deleteUser(username) {
     }
 
     loadUsers();
+}
+
+async function changePassword() {
+    const oldPass = document.getElementById('oldPassword').value.trim();
+    const newPass = document.getElementById('newPasswordChange').value.trim();
+
+    if (!oldPass || !newPass) {
+        alert("Add meg a régi és új jelszót!");
+        return;
+    }
+
+    let res = await fetch(
+        '/api/change-password?' +
+        'old=' + encodeURIComponent(oldPass) +
+        '&new=' + encodeURIComponent(newPass)
+    );
+
+    let txt = await res.text();
+
+    if (txt !== "ok") {
+        alert("Hiba: " + txt);
+        return;
+    }
+
+    document.getElementById('oldPassword').value = "";
+    document.getElementById('newPasswordChange').value = "";
+
+    alert("Jelszó sikeresen módosítva");
 }
 
     
@@ -1778,7 +1852,6 @@ func startWebServer() {
 
 		json.NewEncoder(w).Encode(toggleQueue)
 	})))
-
 	mux.HandleFunc("/api/users", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
 
 		type SafeUser struct {
@@ -1801,7 +1874,6 @@ func startWebServer() {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(out)
 	})))
-
 	mux.HandleFunc("/api/add-user", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
 
 		username := r.URL.Query().Get("username")
@@ -1836,7 +1908,74 @@ func startWebServer() {
 		w.Write([]byte("ok"))
 
 	})))
+	mux.HandleFunc("/api/change-password", auth(func(w http.ResponseWriter, r *http.Request, u WebUser) {
 
+		oldPass := r.URL.Query().Get("old")
+		newPass := r.URL.Query().Get("new")
+
+		if oldPass == "" || newPass == "" {
+			http.Error(w, "missing fields", http.StatusBadRequest)
+			return
+		}
+
+		err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(oldPass))
+		if err != nil {
+			http.Error(w, "invalid password", http.StatusUnauthorized)
+			return
+		}
+
+		newHashBytes, err := bcrypt.GenerateFromPassword([]byte(newPass), bcrypt.DefaultCost)
+		if err != nil {
+			http.Error(w, "hash error", http.StatusInternalServerError)
+			return
+		}
+		newHash := string(newHashBytes)
+
+		configMu.Lock()
+		defer configMu.Unlock()
+
+		data, err := os.ReadFile(configPath)
+		if err != nil {
+			http.Error(w, "config read error", http.StatusInternalServerError)
+			return
+		}
+
+		lines := strings.Split(string(data), "\n")
+
+		targetPrefix := "web_user=" + u.Username + "|"
+
+		updated := false
+
+		for i, line := range lines {
+			if strings.HasPrefix(line, targetPrefix) {
+				parts := strings.Split(line, "|")
+				if len(parts) < 3 {
+					http.Error(w, "invalid config format", http.StatusInternalServerError)
+					return
+				}
+
+				lines[i] = parts[0] + "|" + newHash + "|" + parts[2]
+				updated = true
+				break
+			}
+		}
+
+		if !updated {
+			http.Error(w, "user not found in config", http.StatusNotFound)
+			return
+		}
+
+		err = os.WriteFile(configPath, []byte(strings.Join(lines, "\n")), 0600)
+		if err != nil {
+			http.Error(w, "config write error", http.StatusInternalServerError)
+			return
+		}
+
+		loadAllConfig()
+
+		addLog(fmt.Sprintf("WEB: api-change-password - %s", u.Username))
+		w.Write([]byte("ok"))
+	}))
 	mux.HandleFunc("/api/delete-user", auth(require(RoleAdmin, func(w http.ResponseWriter, r *http.Request, u WebUser) {
 
 		username := r.URL.Query().Get("username")
@@ -1856,7 +1995,6 @@ func startWebServer() {
 		w.Write([]byte("ok"))
 
 	})))
-
 	mux.HandleFunc("/ws", auth(func(w http.ResponseWriter, r *http.Request, u WebUser) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
@@ -1878,16 +2016,46 @@ func startWebServer() {
 		wsMu.Unlock()
 		conn.Close()
 	}))
+	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+	filePath := "br.ico"
+
+	f, err := os.Open(filePath)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer f.Close()
+
+	stat, err := f.Stat()
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	w.Header().Set("Content-Type", "image/x-icon")
+	http.ServeContent(w, r, "br.ico", stat.ModTime(), f)
+	})
+	
+	var serverStartedAt = time.Now()
+	
+	var webAddr string
+	host := "0.0.0.0"
+	if webLocalOnly {
+		host = "127.0.0.1"
+	}
+
+	webAddr = host + ":" + webPort
 
 	webServer = &http.Server{
-		Addr: "127.0.0.1:" + webPort,
+		Addr: webAddr,
 
 		ErrorLog: log.New(io.Discard, "", 0),
 
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
-			w.Header().Set("Server", "BellRinger/IWS 9.2 SECURE")
-			w.Header().Set("X-Backend-Server", "BellRinger/IWS 9.2 SECURE")
+			w.Header().Set("Server", "BellRinger/IWS 10 SECURE")
+			w.Header().Set("X-Backend-Server", "BellRinger/IWS 10 SECURE")
+			w.Header().Set("X-Started-At", serverStartedAt.Format(time.RFC3339))
 
 			mux.ServeHTTP(w, r)
 		}),
@@ -1900,7 +2068,7 @@ func startWebServer() {
 			template := x509.Certificate{
 				SerialNumber: serialNumber,
 				Subject: pkix.Name{
-					CommonName: "127.0.0.1",
+					CommonName: "bellringer.local",
 				},
 				NotBefore: time.Now(),
 				NotAfter:  time.Now().AddDate(10, 0, 0),
@@ -1910,10 +2078,6 @@ func startWebServer() {
 
 				ExtKeyUsage: []x509.ExtKeyUsage{
 					x509.ExtKeyUsageServerAuth,
-				},
-
-				IPAddresses: []net.IP{
-					net.ParseIP("127.0.0.1"),
 				},
 			}
 
