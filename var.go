@@ -50,6 +50,7 @@ var (
 	webOn      bool
 	webEnabled bool
 	webPort    string
+	webLocalOnly bool
 
 	shortTimesMu sync.RWMutex
 	shortTimes   = map[string]bool{}
@@ -71,6 +72,7 @@ var (
 
 	webUsers   []WebUser
 	webUsersMu sync.RWMutex
+	configMu sync.Mutex
 
 	ringTime = 8 * time.Second
 )

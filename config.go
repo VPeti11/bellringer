@@ -96,6 +96,13 @@ func configureWeb(reader *bufio.Reader) {
 		createUser("viewer", RoleViewer, "viewer123")
 		createUser("operator", RoleOperator, "operator123")
 	}
+	
+	webLocalOnly = askBool(reader,
+	tr("\nBind web server to localhost only? (1=127.0.0.1 / 2=0.0.0.0) [1]: ",
+		"\nA web szerver csak localhoston fusson? (1=127.0.0.1 / 2=0.0.0.0) [1]: "),
+	true,
+	)
+
 }
 
 func askShortTimes(reader *bufio.Reader) {
@@ -289,6 +296,9 @@ func loadAllConfig() {
 
 		case "web_port":
 			webPort = value
+		
+		case "web_local_only":
+			webLocalOnly = (value == "true")
 
 		case "web_user":
 			parts := strings.Split(value, "|")
@@ -347,15 +357,14 @@ func saveAllConfig() {
 	}
 
 	content := fmt.Sprintf(
-		"eng=%s\nserial_port=%s\nweb_enabled=%t\nweb_port=%s\n",
+		"eng=%s\nserial_port=%s\nweb_enabled=%t\nweb_port=%s\nring_time=%d\nweb_local_only=%t\n",
 		engVal,
 		KivalasztottPort,
 		webEnabled,
 		webPort,
+		int(ringTime.Seconds()),
+		webLocalOnly,
 	)
-
-	content += fmt.Sprintf("ring_time=%d\n", int(ringTime.Seconds()))
-
 	for _, u := range webUsers {
 		content += fmt.Sprintf(
 			"web_user=%s|%s|%s\n",

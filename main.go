@@ -17,6 +17,7 @@ func main() {
 
 	if webEnabled {
 		go startWebServer()
+		go startEdgeServer()
 		addLog(tr("Web server STARTED", "Web szerver ELINDÍTVA"))
 	} else {
 		addLog(tr("Web server DISABLED", "Web szerver LETILTVA"))
