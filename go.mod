@@ -1,6 +1,6 @@
 module oveges/bellringer
 
-go 1.26.2
+go 1.20
 
 require (
 	github.com/faiface/beep v1.1.0
