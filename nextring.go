@@ -80,8 +80,8 @@ func startEdgeServer() {
 	
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
-		w.Header().Set("Server", "BellRinger/IWS 10")
-		w.Header().Set("X-Backend-Server", "BellRinger/IWS 10 ")
+		w.Header().Set("Server", "BellRinger/IWS 10.1")
+		w.Header().Set("X-Backend-Server", "BellRinger/IWS 10.1 ")
 		w.Header().Set("X-Started-At", serverStartedAt.Format(time.RFC3339))
 
 		mux.ServeHTTP(w, r)
