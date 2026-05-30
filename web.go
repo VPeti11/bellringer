@@ -433,7 +433,14 @@ function refreshToggles() {
 
             data.forEach((item, index) => {
                 const d = new Date(item.Time);
-                const dateStr = d.toLocaleString('hu-HU');
+                const pad = n => String(n).padStart(2, '0');
+                const dateStr =
+                    pad(d.getFullYear() % 100) + "." +
+                    pad(d.getMonth() + 1) + "." +
+                    pad(d.getDate()) + " " +
+                    pad(d.getUTCHours()) + ":" +
+                    pad(d.getUTCMinutes()) + ":" +
+                    pad(d.getUTCSeconds());
                 const stateText = item.State ? '<span style="color: #4caf50;">BE</span>' : '<span style="color: #f44336;">KI</span>';
 
                 const div = document.createElement('div');
@@ -1037,7 +1044,14 @@ function refreshToggles() {
 
             data.forEach((item, index) => {
                 const d = new Date(item.Time);
-                const dateStr = d.toLocaleString('hu-HU');
+                const pad = n => String(n).padStart(2, '0');
+                const dateStr =
+                    pad(d.getFullYear() % 100) + "." +
+                    pad(d.getMonth() + 1) + "." +
+                    pad(d.getDate()) + " " +
+                    pad(d.getUTCHours()) + ":" +
+                    pad(d.getUTCMinutes()) + ":" +
+                    pad(d.getUTCSeconds());
                 const stateText = item.State ? '<span style="color: #4caf50;">ON</span>' : '<span style="color: #f44336;">OFF</span>';
 
                 const div = document.createElement('div');
@@ -2053,8 +2067,8 @@ func startWebServer() {
 
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
-			w.Header().Set("Server", "BellRinger/IWS 10 SECURE")
-			w.Header().Set("X-Backend-Server", "BellRinger/IWS 10 SECURE")
+			w.Header().Set("Server", "BellRinger/IWS 10.1 SECURE")
+			w.Header().Set("X-Backend-Server", "BellRinger/IWS 10.1 SECURE")
 			w.Header().Set("X-Started-At", serverStartedAt.Format(time.RFC3339))
 
 			mux.ServeHTTP(w, r)
