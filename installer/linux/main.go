@@ -17,6 +17,7 @@ const (
 )
 
 var lang = "en"
+var branch = "main"
 
 var translations = map[string]map[string]string{
 	"en": {
@@ -33,6 +34,7 @@ var translations = map[string]map[string]string{
 		"ask_lang":    "Choose language (en/hu): ",
 		"no_pm":       "No supported package manager found (apt/dnf/pacman)",
 		"linux_only":  "This installer only supports Linux",
+		"ask_branch": "Choose branch (main/dev): ",
 	},
 	"hu": {
 		"welcome":     "Üdv a %s telepítőben",
@@ -48,6 +50,7 @@ var translations = map[string]map[string]string{
 		"ask_lang":    "Válassz nyelvet (en/hu): ",
 		"no_pm":       "Nincs támogatott csomagkezelő (apt/dnf/pacman)",
 		"linux_only":  "Ez a telepítő csak Linuxot támogat",
+		"ask_branch": "Válassz branchet (main/dev): ",
 	},
 }
 
@@ -58,9 +61,8 @@ func t(key string) string {
 func main() {
 	AskLanguage()
 	CheckLinux()
-
 	ShowWelcome()
-
+	AskBranch()
 	pm := DetectPackageManager()
 	if pm == "" {
 		log.Fatal(t("no_pm"))
@@ -95,7 +97,7 @@ func main() {
 	if err := LinkBinary(repoDir); err != nil {
 		log.Fatal(err)
 	}
-
+	CreateDesktopEntry()
 	fmt.Println(t("success"))
 	fmt.Println(t("run"))
 }
@@ -124,9 +126,23 @@ func BellringerDir() (string, error) {
 }
 
 func CloneRepo(dir string) error {
-	_ = os.RemoveAll(dir)
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+		cmd := exec.Command("git", "pull", "--force", "origin", branch)
+		cmd.Dir = dir
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+		return cmd.Run()
+	}
 
-	cmd := exec.Command("git", "clone", GitRepoURL, dir)
+	cmd := exec.Command(
+		"git",
+		"clone",
+		"--depth", "1",
+		"--branch", branch,
+		GitRepoURL,
+		dir,
+	)
+
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
@@ -149,14 +165,61 @@ func BuildBinary(repoDir string) error {
 }
 
 func LinkBinary(repoDir string) error {
-	src := filepath.Join(repoDir, ProgramName)
-	dst := filepath.Join("/usr/bin", ProgramName)
+	dst := "/usr/bin/bellringer"
+
+	script := fmt.Sprintf(`#!/bin/sh
+	cd "%s" || exit 1
+	exec "%s/bellringer"
+	`, repoDir, repoDir)
+
+	tmp := "/tmp/bellringer-launcher"
+
+	if err := os.WriteFile(tmp, []byte(script), 0755); err != nil {
+		return err
+	}
 
 	_ = exec.Command("sudo", "rm", "-f", dst).Run()
 
-	cmd := exec.Command("sudo", "ln", "-s", src, dst)
+	cmd := exec.Command("sudo", "cp", tmp, dst)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
+
+	return cmd.Run()
+}
+
+func CreateDesktopEntry() error {
+	repoDir, err := BellringerDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	content := fmt.Sprintf(`[Desktop Entry]
+	Version=1.0
+	Type=Application
+	Name=Bellringer
+	Comment=School Bell System
+	Exec=/usr/bin/bellringer
+	Icon=%s/br.ico
+	Terminal=true
+	Categories=Utility;Education;
+	`, repoDir)
+
+	tmp := "/tmp/bellringer.desktop"
+
+	if err := os.WriteFile(tmp, []byte(content), 0644); err != nil {
+		return err
+	}
+
+	cmd := exec.Command(
+		"sudo",
+		"cp",
+		tmp,
+		"/usr/share/applications/bellringer.desktop",
+	)
+
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+
 	return cmd.Run()
 }
 
@@ -180,16 +243,17 @@ func CommandExists(cmd string) bool {
 
 func InstallDependencies(pm string) error {
 	switch pm {
-	case "apt":
-		exec.Command("sudo", "apt", "update").Run()
-		return exec.Command("sudo", "apt", "install", "-y", "git", "go").Run()
-	case "dnf":
-		return exec.Command("sudo", "dnf", "install", "-y", "git", "go").Run()
-	case "pacman":
-		return exec.Command("sudo", "pacman", "-Syu", "--noconfirm", "git", "go").Run()
+		case "apt":
+			_ = exec.Command("sudo", "apt", "update").Run()
+			return exec.Command("sudo", "apt", "install", "-y", "git", "go", "libasound2-dev").Run()
+		case "dnf":
+			return exec.Command("sudo", "dnf", "install", "-y", "git", "go", "alsa-lib-devel").Run()
+		case "pacman":
+			return exec.Command("sudo", "pacman", "-Syu", "--noconfirm", "git", "go", "alsa-lib").Run()
 	}
 	return nil
 }
+
 
 func ShowWelcome() {
 	clear()
@@ -204,4 +268,25 @@ func clear() {
 	cmd := exec.Command("clear")
 	cmd.Stdout = os.Stdout
 	cmd.Run()
+}
+
+func AskBranch() {
+	reader := bufio.NewReader(os.Stdin)
+
+	for {
+		fmt.Print(t("ask_branch"))
+
+		input, _ := reader.ReadString('\n')
+
+		switch input {
+			case "main\n":
+				branch = "main"
+				return
+			case "dev\n":
+				branch = "dev"
+				return
+		}
+
+		fmt.Println("Invalid branch. Use main or dev.")
+	}
 }
