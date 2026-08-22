@@ -4,7 +4,7 @@ Scroll down for English
 
 A Bellringer egy Go nyelven írt, terminálos és webes felülettel rendelkező időzített csengő- és relévezérlő rendszer, amely Raspberry Pi Pico soros kommunikációval és opcionális MP3 lejátszással működik.
 
-Letöltés: [Bellringer letöltés](https://git.scariff.hu/vpeti/bellringer/archive/main.zip)
+Letöltés: [Bellringer letöltés](https://bellringer.scariff.hu)
 Vagy használd az `installer/` mappában található telepítőt.
 
 ---
@@ -138,13 +138,13 @@ Kizárólag a következő csengés visszaszámlálása.
 
 Dátumformátum:
 
-```txt
+```
 YYMMDD
 ```
 
 Példa:
 
-```txt
+```
 260601
 ```
 
@@ -155,13 +155,13 @@ Példa:
 
 Dátum/idő formátum:
 
-```txt
+```
 YYMMDD HHMMSS
 ```
 
 Példa:
 
-```txt
+```
 260601 073000
 ```
 
@@ -220,7 +220,7 @@ Egyezés esetén csengést indít vagy állapotot vált.
 
 Formátum:
 
-```txt
+```
 Monday=07:45:00,08:00:00
 Tuesday=08:00:00
 ```
@@ -240,7 +240,7 @@ A rendszer első indításkor `webconfig.txt` fájlt hoz létre.
 
 Formátum:
 
-```txt
+```
 enabled=true
 port=8074
 username=admin
@@ -273,6 +273,17 @@ A vészleállítás:
 * kikapcsolja a pulse módot
 * bezárja a webszervert
 * letiltja a rendszert
+
+---
+
+## Automatikus indítás bejelentkezéskor
+
+Ha szeretné, hogy a program a számítógép bekapcsolása és a felhasználó bejelentkezése után automatikusan elinduljon, kövesse az alábbi lépést:
+
+1. Nyissa meg a projekt mappáját vagy git repoját
+2. Kattintson duplán a **`startup.bat`** fájlra.
+
+A szkript automatikusan létrehoz egy parancsikont a Windows Indítópult (Startup) mappájában, így a program minden bejelentkezéskor elindul.
 
 ---
 
@@ -431,13 +442,13 @@ Dedicated next-ring countdown WebSocket.
 
 Date format:
 
-```txt
+```
 YYMMDD
 ```
 
 Example:
 
-```txt
+```
 260601
 ```
 
@@ -448,13 +459,13 @@ Example:
 
 Datetime format:
 
-```txt
+```
 YYMMDD HHMMSS
 ```
 
 Example:
 
-```txt
+```
 260601 073000
 ```
 
@@ -513,7 +524,7 @@ On match, it triggers ringing or changes system state.
 
 Format:
 
-```txt
+```
 Monday=07:45:00,08:00:00
 Tuesday=08:00:00
 ```
@@ -533,7 +544,7 @@ On first startup the system creates a `webconfig.txt` file.
 
 Format:
 
-```txt
+```
 enabled=true
 port=8074
 username=admin
@@ -568,6 +579,18 @@ Emergency stop:
 * disables the system
 
 ---
+
+## Automatic Startup on Login
+
+If you want the program to launch automatically after the computer turns on and the user logs in, follow this step:
+
+1. Open the project folder or git repository.
+2. Double-click the **`startup.bat`** file.
+
+The script will automatically create a shortcut in the Windows Startup folder, ensuring the program runs every time you log in.
+
+---
+
 
 # License
 
