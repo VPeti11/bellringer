@@ -44,6 +44,9 @@ func startPulse() {
 
 func triggerPulseOnce() {
 	if !canTriggerRing() {
+		nextRingAudioMu.Lock()
+		nextRingAudio = ""
+		nextRingAudioMu.Unlock()
 		addLog("Debounce aktív (triggerPulseOnce)")
 		return
 	}
@@ -60,24 +63,50 @@ func triggerPulseOnce() {
 
 func triggerPulseOnceal() {
 	if !canTriggerRing() {
-		addLog("Debounce aktív (triggerPulseOnce)")
+		nextRingAudioMu.Lock()
+		nextRingAudio = ""
+		nextRingAudioMu.Unlock()
+		addLog("Debounce aktív (triggerPulseOnceal)")
 		return
 	}
 
+	nextRingAudioMu.Lock()
+	scheduledAudio := nextRingAudio
+	nextRingAudio = ""
+	nextRingAudioMu.Unlock()
+
+	if scheduledAudio == "" {
+		scheduledAudio = "ring.mp3"
+	}
+
+	doublePulseMu.Lock()
+	doublePulseActive = true
+	doublePulseMu.Unlock()
+
+	go playMP3File(scheduledAudio)
+
+	defer func() {
+		SetLow()
+		// A stopRing() kikerült innen, így az MP3 magától végigjátszódik
+
+		doublePulseMu.Lock()
+		doublePulseActive = false
+		doublePulseMu.Unlock()
+	}()
+
 	SetLow()
-	time.Sleep(100 * time.Millisecond)
+	sleepWithDraw(100 * time.Millisecond)
 
 	SetHigh()
 	sleepWithDraw(2 * time.Second)
 
 	SetLow()
-	time.Sleep(700 * time.Millisecond)
+	sleepWithDraw(700 * time.Millisecond)
 
 	SetHigh()
 	sleepWithDraw(2 * time.Second)
 
 	SetLow()
-
 }
 
 func scheduler() {
@@ -94,26 +123,22 @@ func scheduler() {
 		nowTime := time.Now()
 		now := nowTime.Format("15:04:05")
 
-		todayStr := nowTime.Format("060102")
 		weekday := nowTime.Weekday()
 
-		var times []string
-
-		dateOverridesMu.RLock()
-		override, exists := dateOverrides[todayStr]
-		dateOverridesMu.RUnlock()
-
-		if exists {
-			times = override
-		} else {
-			schedulesMu.RLock()
-			times = schedules[weekday]
-			schedulesMu.RUnlock()
-		}
+		schedulesMu.RLock()
+		times := append([]string(nil), schedules[weekday]...)
+		schedulesMu.RUnlock()
 
 		for _, t := range times {
 			if t == now {
 				addLog("IDŐZÍTÉS AKTIVÁLVA: " + t)
+
+				audioSchedulesMu.RLock()
+				audioFile := audioSchedules[t]
+				audioSchedulesMu.RUnlock()
+				nextRingAudioMu.Lock()
+				nextRingAudio = audioFile
+				nextRingAudioMu.Unlock()
 
 				shortTimesMu.RLock()
 				short := shortTimes[t]
@@ -199,14 +224,30 @@ func emergencyStop() {
 }
 
 func SetHigh() {
-	if bellRinging {
-		return
-	}
-
 	statusText = "HIGH"
 	addLog("GPIO -> HIGH")
 	jelKuldes("HIGH")
-	go playMP3()
+
+	doublePulseMu.Lock()
+	isDoublePulse := doublePulseActive
+	doublePulseMu.Unlock()
+
+	if !isDoublePulse {
+		if bellRinging {
+			return
+		}
+
+		nextRingAudioMu.Lock()
+		audioFile := nextRingAudio
+		nextRingAudio = ""
+		nextRingAudioMu.Unlock()
+
+		if audioFile == "" {
+			audioFile = "ring.mp3"
+		}
+
+		go playMP3File(audioFile)
+	}
 
 	app.QueueUpdateDraw(func() {})
 }
@@ -215,8 +256,14 @@ func SetLow() {
 	statusText = "LOW"
 	addLog("GPIO -> LOW")
 	jelKuldes("LOW")
-	if bellRinging {
+
+	doublePulseMu.Lock()
+	preserveAudio := doublePulseActive
+	doublePulseMu.Unlock()
+
+	if bellRinging && !preserveAudio {
 		stopRing()
 	}
+
 	app.QueueUpdateDraw(func() {})
 }
