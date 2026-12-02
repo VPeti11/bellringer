@@ -4,7 +4,7 @@ Scroll down for English
 
 A Bellringer egy Go nyelven írt, terminálos és webes felülettel rendelkező időzített csengő- és relévezérlő rendszer, amely Raspberry Pi Pico soros kommunikációval és opcionális MP3 lejátszással működik.
 
-Letöltés: [Bellringer letöltés](https://bellringer.scariff.hu)
+Letöltés: [Bellringer letöltés](https://bellringer.scariff.hu)  
 Vagy használd az `installer/` mappában található telepítőt.
 
 ---
@@ -18,7 +18,6 @@ Vagy használd az `installer/` mappában található telepítőt.
 * Több időzítésfájl kezelése
 * Időzítések betöltése és mentése szövegfájlokba
 * Webes és terminálos szerkesztés
-* Dátum alapú egyedi felülbírálások (`override`)
 * Időzített rendszer ki/be kapcsolás (`toggle queue`)
 
 ## Webes vezérlés
@@ -42,7 +41,6 @@ Elérhető API funkciók:
 * Időzítések kezelése
 * Fájlkezelés
 * Vészleállítás
-* Override dátumok kezelése
 * Időzített toggle események
 * Felhasználók kezelése
 * Rövid csengések kezelése
@@ -56,7 +54,6 @@ Elérhető API funkciók:
 * Státusz megtekintése
 * Időzítések megtekintése
 * Fájlok listázása
-* Override lista megtekintése
 * Toggle lista megtekintése
 * Felhasználók listázása
 
@@ -67,7 +64,6 @@ Minden Viewer jogosultság +:
 * Csengés indítása
 * Pulse mód kapcsolása
 * Időzítések hozzáadása/törlése
-* Override hozzáadása/törlése
 * Toggle események kezelése
 * LOW vezérlés
 
@@ -111,10 +107,11 @@ Kizárólag a következő csengés visszaszámlálása.
 * `/api/status`
 * `/api/times`
 * `/api/files`
-* `/api/overrides`
 * `/api/toggles`
 * `/api/users`
 * `/api/short-times`
+* `/api/audio-schedules`
+* `/api/local-audio-files`
 
 ## Vezérlés
 
@@ -131,23 +128,6 @@ Kizárólag a következő csengés visszaszámlálása.
 * `/api/add-time`
 * `/api/delete-time`
 
-## Override kezelés
-
-* `/api/add-override`
-* `/api/delete-override`
-
-Dátumformátum:
-
-```
-YYMMDD
-```
-
-Példa:
-
-```
-260601
-```
-
 ## Toggle queue
 
 * `/api/add-toggle`
@@ -155,13 +135,13 @@ Példa:
 
 Dátum/idő formátum:
 
-```
+```text
 YYMMDD HHMMSS
 ```
 
 Példa:
 
-```
+```text
 260601 073000
 ```
 
@@ -169,6 +149,13 @@ Példa:
 
 * `/api/add-user`
 * `/api/delete-user`
+
+## Időponthoz rendelt hangok
+
+* `/api/audio-schedules` – időpontokhoz rendelt hangok listázása
+* `/api/local-audio-files` – a helyi MP3-fájlok listázása
+* `/api/add-audio-schedule` – hang hozzárendelése egy időponthoz
+* `/api/delete-audio-schedule` – hanghozzárendelés törlése
 
 ---
 
@@ -191,6 +178,29 @@ Parancsok:
 * MP3 fájl lejátszás csengéskor
 * Fade-out leállítás
 
+## Időponthoz rendelt hangok
+
+* Egyedi MP3-fájl rendelhető az egyes csengési időpontokhoz.
+* Az időpont formátuma `HH:MM:SS`.
+* Alapértelmezett hang: `ring.mp3`.
+* A hangfájlok kizárólag a program melletti `sounds/` mappából választhatók ki.
+* Kizárólag helyi MP3-fájlok használhatók.
+* Hangfájlok feltöltése a webes felületen nem lehetséges.
+* Az időpontokhoz rendelt hangok kezelhetők a webes felületen és a TUI `m` menüpontjában.
+* A módosítások a konfigurációba mentődnek, így újraindítás után is megmaradnak.
+
+Példa mappastruktúra:
+
+```text
+Bellringer/
+├── Bellringer.exe
+├── webconfig.txt
+└── sounds/
+    ├── ring.mp3
+    ├── morning.mp3
+    └── afternoon.mp3
+```
+
 ---
 
 # Impulzus mód
@@ -206,7 +216,6 @@ A rendszer másodpercenként ellenőrzi:
 
 * aktuális idő
 * aktív időzítések
-* override események
 * toggle queue
 * rendszer állapota
 
@@ -220,7 +229,7 @@ Egyezés esetén csengést indít vagy állapotot vált.
 
 Formátum:
 
-```
+```text
 Monday=07:45:00,08:00:00
 Tuesday=08:00:00
 ```
@@ -240,7 +249,7 @@ A rendszer első indításkor `webconfig.txt` fájlt hoz létre.
 
 Formátum:
 
-```
+```text
 enabled=true
 port=8074
 username=admin
@@ -262,6 +271,7 @@ Fő menüpontok:
 * Webszerver vezérlés
 * Rövid csengések
 * Vészleállítás
+* Időponthoz rendelt hangok kezelése (`m` menü)
 
 ---
 
@@ -280,7 +290,7 @@ A vészleállítás:
 
 Ha szeretné, hogy a program a számítógép bekapcsolása és a felhasználó bejelentkezése után automatikusan elinduljon, kövesse az alábbi lépést:
 
-1. Nyissa meg a projekt mappáját vagy git repoját
+1. Nyissa meg a projekt mappáját vagy git repoját.
 2. Kattintson duplán a **`startup.bat`** fájlra.
 
 A szkript automatikusan létrehoz egy parancsikont a Windows Indítópult (Startup) mappájában, így a program minden bejelentkezéskor elindul.
@@ -289,7 +299,7 @@ A szkript automatikusan létrehoz egy parancsikont a Windows Indítópult (Start
 
 # Licenc
 
-[CC BY-NC-ND 4.0 licenc (HU)](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hu?utm_source=chatgpt.com)
+[CC BY-NC-ND 4.0 licenc (HU)](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.hu)
 
 Ez a licenc a projekt összes korábbi verziójára is vonatkozik.
 
@@ -299,7 +309,7 @@ Nevezd meg! – Ne add el! – Ne változtasd!
 
 # Karbantartó
 
-VPETI
+VPETI  
 Öveges Technikum
 
 ---
@@ -308,7 +318,7 @@ VPETI
 
 Bellringer is a Go-based terminal and web-controlled scheduled bell and relay control system that works with Raspberry Pi Pico serial communication and optional MP3 playback.
 
-Download: [Bellringer download](https://git.scariff.hu/vpeti/bellringer/archive/main.zip?utm_source=chatgpt.com)
+Download: [Bellringer download](https://git.scariff.hu/vpeti/bellringer/archive/main.zip)  
 Or use the installer in the `installer/` folder.
 
 ---
@@ -322,7 +332,6 @@ Or use the installer in the `installer/` folder.
 * Multiple schedule file support
 * Load/save schedules from text files
 * Terminal and web editing
-* Date override support
 * Scheduled enable/disable queue
 
 ## Web control
@@ -331,8 +340,8 @@ Or use the installer in the `installer/` folder.
 * Multi-user system
 * Viewer / Operator / Admin roles
 * IWS Webserver integration
-* HTML control interface
-* Real-time WebSocket status updates
+* HTML-based control interface
+* WebSocket-based real-time status
 * Live countdown to next bell
 * API control
 
@@ -346,7 +355,6 @@ Available API functions:
 * Schedule management
 * File management
 * Emergency stop
-* Override management
 * Scheduled toggle queue
 * User management
 * Short-ring management
@@ -360,7 +368,6 @@ Available API functions:
 * View system status
 * View schedules
 * View files
-* View overrides
 * View toggle queue
 * View users
 
@@ -371,7 +378,6 @@ All Viewer permissions plus:
 * Trigger ringing
 * Toggle pulse mode
 * Add/remove schedules
-* Add/remove overrides
 * Manage toggle events
 * LOW control
 
@@ -415,10 +421,11 @@ Dedicated next-ring countdown WebSocket.
 * `/api/status`
 * `/api/times`
 * `/api/files`
-* `/api/overrides`
 * `/api/toggles`
 * `/api/users`
 * `/api/short-times`
+* `/api/audio-schedules`
+* `/api/local-audio-files`
 
 ## Control
 
@@ -435,23 +442,6 @@ Dedicated next-ring countdown WebSocket.
 * `/api/add-time`
 * `/api/delete-time`
 
-## Override management
-
-* `/api/add-override`
-* `/api/delete-override`
-
-Date format:
-
-```
-YYMMDD
-```
-
-Example:
-
-```
-260601
-```
-
 ## Toggle queue
 
 * `/api/add-toggle`
@@ -459,13 +449,13 @@ Example:
 
 Datetime format:
 
-```
+```text
 YYMMDD HHMMSS
 ```
 
 Example:
 
-```
+```text
 260601 073000
 ```
 
@@ -473,6 +463,13 @@ Example:
 
 * `/api/add-user`
 * `/api/delete-user`
+
+## Audio schedules
+
+* `/api/audio-schedules` – list audio assignments
+* `/api/local-audio-files` – list local MP3 files
+* `/api/add-audio-schedule` – assign a sound to a specific time
+* `/api/delete-audio-schedule` – remove an audio assignment
 
 ---
 
@@ -495,6 +492,29 @@ Commands:
 * MP3 playback during bell events
 * Fade-out stop effect
 
+## Sounds assigned to specific times
+
+* Individual MP3 files can be assigned to specific ringing times.
+* Time format: `HH:MM:SS`.
+* Default sound: `ring.mp3`.
+* Audio files can only be selected from the local `sounds/` directory next to the program.
+* Only local MP3 files are supported.
+* Uploading audio files through the web interface is not supported.
+* Audio assignments can be managed through the web interface and the TUI `m` menu.
+* Changes are saved to the configuration and persist after restarting the application.
+
+Example directory structure:
+
+```text
+Bellringer/
+├── Bellringer.exe
+├── webconfig.txt
+└── sounds/
+    ├── ring.mp3
+    ├── morning.mp3
+    └── afternoon.mp3
+```
+
 ---
 
 # Pulse mode
@@ -510,7 +530,6 @@ The scheduler checks every second:
 
 * current time
 * active schedules
-* override events
 * toggle queue
 * system state
 
@@ -524,7 +543,7 @@ On match, it triggers ringing or changes system state.
 
 Format:
 
-```
+```text
 Monday=07:45:00,08:00:00
 Tuesday=08:00:00
 ```
@@ -540,11 +559,11 @@ Tuesday=08:00:00
 
 # Web configuration
 
-On first startup the system creates a `webconfig.txt` file.
+On first startup the program creates a `webconfig.txt` file.
 
 Format:
 
-```
+```text
 enabled=true
 port=8074
 username=admin
@@ -566,6 +585,7 @@ Main menu:
 * Web server control
 * Short rings
 * Emergency stop
+* Audio schedule management (`m` menu)
 
 ---
 
@@ -582,7 +602,7 @@ Emergency stop:
 
 ## Automatic Startup on Login
 
-If you want the program to launch automatically after the computer turns on and the user logs in, follow this step:
+If you want the program to launch automatically after the computer turns on and the user logs in, follow these steps:
 
 1. Open the project folder or git repository.
 2. Double-click the **`startup.bat`** file.
@@ -591,10 +611,9 @@ The script will automatically create a shortcut in the Windows Startup folder, e
 
 ---
 
-
 # License
 
-[CC BY-NC-ND 4.0 license (EN)](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.en?utm_source=chatgpt.com)
+[CC BY-NC-ND 4.0 license (EN)](https://creativecommons.org/licenses/by-nc-nd/4.0/deed.en)
 
 This license applies to all previous project versions as well.
 
@@ -604,5 +623,5 @@ Attribution – NonCommercial – NoDerivatives
 
 # Maintainer
 
-VPETI
+VPETI  
 Öveges Technical School
