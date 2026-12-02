@@ -87,6 +87,8 @@ func triggerPulseOnceal() {
 
 	defer func() {
 		SetLow()
+		// A stopRing() kikerült innen, így az MP3 magától végigjátszódik
+
 		doublePulseMu.Lock()
 		doublePulseActive = false
 		doublePulseMu.Unlock()
