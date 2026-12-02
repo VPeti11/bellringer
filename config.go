@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -96,11 +97,11 @@ func configureWeb(reader *bufio.Reader) {
 		createUser("viewer", RoleViewer, "viewer123")
 		createUser("operator", RoleOperator, "operator123")
 	}
-	
+
 	webLocalOnly = askBool(reader,
-	tr("\nBind web server to localhost only? (1=127.0.0.1 / 2=0.0.0.0) [1]: ",
-		"\nA web szerver csak localhoston fusson? (1=127.0.0.1 / 2=0.0.0.0) [1]: "),
-	true,
+		tr("\nBind web server to localhost only? (1=127.0.0.1 / 2=0.0.0.0) [1]: ",
+			"\nA web szerver csak localhoston fusson? (1=127.0.0.1 / 2=0.0.0.0) [1]: "),
+		true,
 	)
 
 }
@@ -263,6 +264,9 @@ func loadAllConfig() {
 	lines := strings.Split(string(data), "\n")
 
 	newShortTimes := map[string]bool{}
+	audioSchedulesMu.Lock()
+	audioSchedules = map[string]string{}
+	audioSchedulesMu.Unlock()
 
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
@@ -296,7 +300,7 @@ func loadAllConfig() {
 
 		case "web_port":
 			webPort = value
-		
+
 		case "web_local_only":
 			webLocalOnly = (value == "true")
 
@@ -316,6 +320,17 @@ func loadAllConfig() {
 		case "short":
 			if value != "" {
 				newShortTimes[value] = true
+			}
+
+		case "audio":
+			parts := strings.SplitN(value, "|", 2)
+			if len(parts) == 2 {
+				cleanName := filepath.Clean(parts[1])
+				if _, err := time.Parse("15:04:05", parts[0]); err == nil && strings.HasPrefix(cleanName, "sounds"+string(os.PathSeparator)) && strings.ToLower(filepath.Ext(cleanName)) == ".mp3" {
+					audioSchedulesMu.Lock()
+					audioSchedules[parts[0]] = cleanName
+					audioSchedulesMu.Unlock()
+				}
 			}
 
 		case "scheduled":
@@ -379,6 +394,12 @@ func saveAllConfig() {
 		content += fmt.Sprintf("short=%s\n", t)
 	}
 	shortTimesMu.RUnlock()
+
+	audioSchedulesMu.RLock()
+	for t, filename := range audioSchedules {
+		content += fmt.Sprintf("audio=%s|%s\n", t, filename)
+	}
+	audioSchedulesMu.RUnlock()
 
 	toggleMu.Lock()
 	for _, t := range toggleQueue {

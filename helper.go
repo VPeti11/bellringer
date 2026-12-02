@@ -54,21 +54,10 @@ func getNextEvent() (string, time.Time, bool) {
 	for i := 0; i < 7; i++ {
 		currentDay := now.AddDate(0, 0, i)
 		weekday := currentDay.Weekday()
-		dateStr := currentDay.Format("060102")
-
 		var times []string
-
-		dateOverridesMu.RLock()
-		override, exists := dateOverrides[dateStr]
-		dateOverridesMu.RUnlock()
-
-		if exists {
-			times = override
-		} else {
-			schedulesMu.RLock()
-			times = schedules[weekday]
-			schedulesMu.RUnlock()
-		}
+		schedulesMu.RLock()
+		times = append([]string(nil), schedules[weekday]...)
+		schedulesMu.RUnlock()
 
 		for _, t := range times {
 			parsed, err := time.Parse("15:04:05", t)
@@ -134,10 +123,6 @@ func loadTimesFromFile(filename string) {
 	currentTimeFile = filename
 	logLines = nil
 
-	dateOverridesMu.Lock()
-	dateOverrides = map[string][]string{}
-	dateOverridesMu.Unlock()
-
 	file, err := os.Open(filename)
 	if err != nil {
 		addLog(fmt.Sprintf("%s nem található, új fájl létrehozva", filename))
@@ -172,29 +157,6 @@ func loadTimesFromFile(filename string) {
 
 		key := strings.TrimSpace(parts[0])
 		timesStr := strings.TrimSpace(parts[1])
-
-		if len(key) == 6 {
-			if _, err := time.Parse("060102", key); err == nil {
-
-				if timesStr == "" {
-					dateOverridesMu.Lock()
-					dateOverrides[key] = []string{}
-					dateOverridesMu.Unlock()
-					continue
-				}
-
-				times := strings.Split(timesStr, ",")
-				for i := range times {
-					times[i] = strings.TrimSpace(times[i])
-				}
-
-				dateOverridesMu.Lock()
-				dateOverrides[key] = times
-				dateOverridesMu.Unlock()
-
-				continue
-			}
-		}
 
 		var day time.Weekday
 
@@ -273,22 +235,7 @@ func saveTimesToFile() {
 	}
 	schedulesMu.RUnlock()
 
-	dateOverridesMu.RLock()
-	for date, times := range dateOverrides {
-
-		line := date + "="
-
-		if len(times) > 0 {
-			line += strings.Join(times, ",")
-		}
-
-		line += "\n"
-
-		_, _ = file.WriteString(line)
-	}
-	dateOverridesMu.RUnlock()
-
-	addLog("Időzítések + override-ok mentve a " + currentTimeFile + " fájlba")
+	addLog("Időzítések mentve a " + currentTimeFile + " fájlba")
 }
 
 func listAllFiles() []string {

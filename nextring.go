@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 	"net/http"
-	"time"
 	"os"
+	"time"
 )
 
 var edgeServer *http.Server
@@ -57,31 +57,31 @@ func startEdgeServer() {
 		}
 	})
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-	filePath := "br.ico"
+		filePath := "br.ico"
 
-	f, err := os.Open(filePath)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer f.Close()
+		f, err := os.Open(filePath)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
 
-	stat, err := f.Stat()
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
+		stat, err := f.Stat()
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
 
-	w.Header().Set("Content-Type", "image/x-icon")
-	http.ServeContent(w, r, "br.ico", stat.ModTime(), f)
+		w.Header().Set("Content-Type", "image/x-icon")
+		http.ServeContent(w, r, "br.ico", stat.ModTime(), f)
 	})
-	
+
 	var serverStartedAt = time.Now()
-	
+
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
-		w.Header().Set("Server", "BellRinger/IWS 10.1")
-		w.Header().Set("X-Backend-Server", "BellRinger/IWS 10.1 ")
+		w.Header().Set("Server", "BellRinger/IWS 11")
+		w.Header().Set("X-Backend-Server", "BellRinger/IWS 11")
 		w.Header().Set("X-Started-At", serverStartedAt.Format(time.RFC3339))
 
 		mux.ServeHTTP(w, r)
@@ -91,7 +91,6 @@ func startEdgeServer() {
 		Addr:              "0.0.0.0:2233",
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
-		
 	}
 
 	go func() {

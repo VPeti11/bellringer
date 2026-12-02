@@ -14,15 +14,19 @@ import (
 )
 
 func playMP3() {
+	playMP3File("ring.mp3")
+}
+
+func playMP3File(filename string) {
 	if bellRinging {
 		return
 	}
 	bellRinging = true
 
-	f, err := os.Open("ring.mp3")
+	f, err := os.Open(filename)
 	if err != nil {
 		bellRinging = false
-		addLog("Hangfájl nem található: ring.mp3")
+		addLog("Hangfájl nem található: " + filename)
 		return
 	}
 
