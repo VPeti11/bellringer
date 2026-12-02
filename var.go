@@ -46,20 +46,24 @@ var (
 	volume             *effects.Volume
 	lastRingTime       time.Time
 
-	webServer  *http.Server
-	webOn      bool
-	webEnabled bool
-	webPort    string
+	webServer    *http.Server
+	webOn        bool
+	webEnabled   bool
+	webPort      string
 	webLocalOnly bool
 
-	shortTimesMu sync.RWMutex
-	shortTimes   = map[string]bool{}
+	shortTimesMu     sync.RWMutex
+	shortTimes       = map[string]bool{}
+	audioSchedulesMu sync.RWMutex
+	audioSchedules   = map[string]string{}
+	nextRingAudioMu  sync.Mutex
+	nextRingAudio    string
+
+	doublePulseActive bool
+	doublePulseMu     sync.Mutex
 
 	wsMu      sync.Mutex
 	wsClients = make(map[*websocket.Conn]bool)
-
-	dateOverridesMu sync.RWMutex
-	dateOverrides   = map[string][]string{}
 
 	useEnglish bool
 
@@ -72,7 +76,7 @@ var (
 
 	webUsers   []WebUser
 	webUsersMu sync.RWMutex
-	configMu sync.Mutex
+	configMu   sync.Mutex
 
 	ringTime = 8 * time.Second
 )

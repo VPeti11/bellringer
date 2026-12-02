@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -58,8 +60,8 @@ func main() {
 				stopWebServer()
 			}
 		}).
-		AddItem("11. "+tr("Date overrides", "Dátum felülírások-ok"), "", 'o', func() {
-			pages.SwitchToPage("overrides")
+		AddItem("m. "+tr("Audio schedules", "Egyedi hangok időzítése"), "", 'm', func() {
+			pages.SwitchToPage("audioschedules")
 			app.SetFocus(pages)
 		}).
 		AddItem(tr("EMERGENCY STOP TOGGLE", "VÉSZLEÁLLÍTÁS KAPCSOLÓ"), "", 'x', func() {
@@ -100,9 +102,9 @@ func main() {
 	pages.AddPage("dev", devConsole(), true, false)
 	pages.AddPage("filemenu", fileSelectionMenu(), true, false)
 	pages.AddPage("shorttimes", shortTimesMenu(), true, false)
-	pages.AddPage("overrides", dateOverrideMenu(), true, false)
 	pages.AddPage("splash", splashLayout, true, true)
 	pages.AddPage("scheduled", scheduledMenu(), true, false)
+	pages.AddPage("audioschedules", audioSchedulesMenu(), true, false)
 
 	startTime := time.Now()
 	stopTime := startTime.Add(2 * time.Second)
@@ -560,155 +562,6 @@ func fileSelectionMenu() tview.Primitive {
 	return list
 }
 
-func dateOverrideMenu() tview.Primitive {
-	inputDate := tview.NewInputField().SetLabel(tr("Date (YYMMDD): ", "Dátum (YYMMDD): "))
-	inputTimes := tview.NewInputField().SetLabel(tr("Times (HH:MM:SS, ...): ", "Idők (HH:MM:SS, ...): "))
-	list := tview.NewList().SetSelectedFocusOnly(true)
-
-	var selected string
-
-	refresh := func() {
-		list.Clear()
-		dateOverridesMu.RLock()
-		defer dateOverridesMu.RUnlock()
-
-		for d, times := range dateOverrides {
-			display := d + " -> "
-			if len(times) == 0 {
-				display += tr("NONE (disabled)", "NINCS (tiltva)")
-			} else {
-				display += strings.Join(times, ", ")
-			}
-
-			ds := d
-			list.AddItem(display, tr("Press Enter to delete", "Nyomj Enter-t a törléshez"), 0, func() {
-				selected = ds
-			})
-		}
-	}
-
-	refreshBtn := tview.NewButton("[U] Frissítés").SetSelectedFunc(func() {
-		refresh()
-	})
-
-	add := func(date string, times []string) {
-		dateOverridesMu.Lock()
-		dateOverrides[date] = append(dateOverrides[date], times...)
-		dateOverridesMu.Unlock()
-
-		addLog(tr("Override added: ", "Override hozzáadva: ") + date)
-		refresh()
-	}
-
-	del := func(date string) {
-		dateOverridesMu.Lock()
-		if _, ok := dateOverrides[date]; ok {
-			delete(dateOverrides, date)
-			addLog(tr("Override deleted: ", "Override törölve: ") + date)
-		}
-		dateOverridesMu.Unlock()
-		refresh()
-	}
-
-	inputTimes.SetDoneFunc(func(key tcell.Key) {
-		if key != tcell.KeyEnter {
-			return
-		}
-
-		dateStr := strings.TrimSpace(inputDate.GetText())
-		rawTimes := strings.TrimSpace(inputTimes.GetText())
-
-		parsedDate, err := time.Parse("060102", dateStr)
-		if err != nil {
-			addLog(tr("Invalid date format: ", "Hibás dátum formátum: ") + dateStr)
-			return
-		}
-
-		now := time.Now()
-		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-		if parsedDate.Before(today) {
-			addLog(tr("Error: Cannot set past date!", "Hiba: Múltbéli dátum nem adható meg!"))
-			return
-		}
-
-		var times []string
-		if rawTimes != "" {
-			parts := strings.Split(rawTimes, ",")
-			for _, t := range parts {
-				t = strings.TrimSpace(t)
-				if _, err := time.Parse("15:04:05", t); err != nil {
-					addLog(tr("Invalid time format: ", "Hibás idő formátum: ") + t)
-					return
-				}
-				times = append(times, t)
-			}
-		}
-
-		add(dateStr, times)
-
-		inputDate.SetText("")
-		inputTimes.SetText("")
-		app.SetFocus(inputDate)
-	})
-
-	list.SetSelectedFunc(func(index int, mainText string, secondaryText string, shortcut rune) {
-		if selected != "" {
-			del(selected)
-			selected = ""
-		}
-	})
-
-	layout := tview.NewFlex().
-		SetDirection(tview.FlexRow).
-		AddItem(refreshBtn, 1, 0, false).
-		AddItem(list, 0, 2, false).
-		AddItem(inputDate, 1, 1, true).
-		AddItem(inputTimes, 1, 1, false)
-
-	layout.SetInputCapture(func(ev *tcell.EventKey) *tcell.EventKey {
-		switch ev.Key() {
-		case tcell.KeyTab:
-			f := app.GetFocus()
-			switch f {
-			case inputDate:
-				app.SetFocus(inputTimes)
-			case inputTimes:
-				app.SetFocus(list)
-			default:
-				app.SetFocus(inputDate)
-			}
-			return nil
-
-		case tcell.KeyEsc:
-			saveTimesToFile()
-			pages.SwitchToPage("main")
-			app.SetFocus(pages)
-			return nil
-		}
-
-		if app.GetFocus() == list {
-			switch ev.Rune() {
-			case 'd':
-				if selected != "" {
-					del(selected)
-					selected = ""
-				}
-				return nil
-			case 'a':
-				app.SetFocus(inputDate)
-				return nil
-			}
-		}
-
-		return ev
-	})
-
-	refresh()
-	app.SetFocus(inputDate)
-
-	return layout
-}
-
 func scheduledMenu() tview.Primitive {
 	inputDateTime := tview.NewInputField().
 		SetLabel(tr("DateTime (YYMMDD HHMMSS): ", "Dátum/idő (ÉÉHHNN ÓÓPPMM): "))
@@ -874,4 +727,227 @@ func scheduledMenu() tview.Primitive {
 	app.SetFocus(inputDateTime)
 
 	return layout
+}
+
+func audioSchedulesMenu() tview.Primitive {
+	timeInput := tview.NewInputField().
+		SetLabel(tr("Time (HH:MM:SS): ", "Időpont (ÓÓ:PP:MM): ")).
+		SetFieldWidth(12)
+
+	fileDropDown := tview.NewDropDown().
+		SetLabel(tr("MP3 file: ", "MP3 fájl: ")).
+		SetFieldWidth(30)
+
+	list := tview.NewList().SetSelectedFocusOnly(true)
+
+	help := tview.NewTextView().
+		SetTextColor(tcell.ColorYellow).
+		SetText(tr(
+			"[ENTER] delete | [a] add | [u] refresh | [TAB] switch | [ESC] back",
+			"[ENTER] törlés | [a] hozzáadás | [u] frissítés | [TAB] váltás | [ESC] vissza",
+		))
+
+	getLocalMP3Files := func() []string {
+		entries, err := os.ReadDir("sounds")
+		if err != nil {
+			return nil
+		}
+
+		files := make([]string, 0)
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+
+			if strings.EqualFold(filepath.Ext(entry.Name()), ".mp3") {
+				files = append(files, entry.Name())
+			}
+		}
+
+		sort.Strings(files)
+		return files
+	}
+
+	refresh := func() {
+		list.Clear()
+
+		audioSchedulesMu.RLock()
+		times := make([]string, 0, len(audioSchedules))
+		schedulesCopy := make(map[string]string, len(audioSchedules))
+
+		for t, filename := range audioSchedules {
+			times = append(times, t)
+			schedulesCopy[t] = filename
+		}
+		audioSchedulesMu.RUnlock()
+
+		sort.Strings(times)
+
+		for _, t := range times {
+			filename := schedulesCopy[t]
+			display := fmt.Sprintf("%s  ->  %s", t, filepath.Base(filename))
+
+			list.AddItem(
+				display,
+				tr("ENTER / d: delete", "ENTER / d: törlés"),
+				0,
+				nil,
+			)
+		}
+
+		files := getLocalMP3Files()
+		fileDropDown.SetOptions(files, nil)
+
+		if len(files) == 0 {
+			fileDropDown.SetCurrentOption(0)
+		}
+	}
+
+	add := func() {
+		t := strings.TrimSpace(timeInput.GetText())
+
+		parsed, err := time.Parse("15:04:05", t)
+		if err != nil || parsed.Format("15:04:05") != t {
+			addLog(tr(
+				"Invalid time format!",
+				"Hibás időformátum! HH:MM:SS formátum szükséges.",
+			))
+			return
+		}
+
+		_, filename := fileDropDown.GetCurrentOption()
+
+		if filename == "" {
+			addLog(tr(
+				"No local MP3 file found in sounds folder!",
+				"Nem található MP3 fájl a sounds mappában!",
+			))
+			return
+		}
+
+		if filepath.Base(filename) != filename ||
+			!strings.EqualFold(filepath.Ext(filename), ".mp3") {
+			addLog(tr("Invalid MP3 filename!", "Érvénytelen MP3 fájlnév!"))
+			return
+		}
+
+		fullPath := filepath.Join("sounds", filename)
+
+		info, err := os.Stat(fullPath)
+		if err != nil || !info.Mode().IsRegular() {
+			addLog(tr("MP3 file not found!", "Az MP3 fájl nem található!"))
+			return
+		}
+
+		audioSchedulesMu.Lock()
+		audioSchedules[t] = fullPath
+		audioSchedulesMu.Unlock()
+
+		saveAllConfig()
+
+		addLog(fmt.Sprintf(
+			tr("Audio schedule added: %s -> %s", "Hangidőzítés hozzáadva: %s -> %s"),
+			t,
+			filename,
+		))
+
+		timeInput.SetText("")
+		refresh()
+	}
+
+	del := func(index int) {
+		audioSchedulesMu.RLock()
+		times := make([]string, 0, len(audioSchedules))
+
+		for t := range audioSchedules {
+			times = append(times, t)
+		}
+		audioSchedulesMu.RUnlock()
+
+		sort.Strings(times)
+
+		if index < 0 || index >= len(times) {
+			return
+		}
+
+		t := times[index]
+
+		audioSchedulesMu.Lock()
+		delete(audioSchedules, t)
+		audioSchedulesMu.Unlock()
+
+		saveAllConfig()
+
+		addLog(tr("Audio schedule deleted: ", "Hangidőzítés törölve: ") + t)
+
+		refresh()
+	}
+
+	addButton := tview.NewButton(
+		tr("Add schedule", "Időzítés hozzáadása"),
+	).SetSelectedFunc(add)
+
+	backButton := tview.NewButton(
+		tr("Back / ESC", "Vissza / ESC"),
+	).SetSelectedFunc(func() {
+		pages.SwitchToPage("main")
+		app.SetFocus(pages)
+	})
+
+	list.SetSelectedFunc(func(index int, mainText, secondaryText string, shortcut rune) {
+		del(index)
+	})
+
+	refresh()
+
+	root := tview.NewFlex().
+		SetDirection(tview.FlexRow).
+		AddItem(list, 0, 1, true).
+		AddItem(timeInput, 1, 0, false).
+		AddItem(fileDropDown, 1, 0, false).
+		AddItem(addButton, 1, 0, false).
+		AddItem(help, 1, 0, false).
+		AddItem(backButton, 1, 0, false)
+
+	root.SetInputCapture(func(ev *tcell.EventKey) *tcell.EventKey {
+		switch ev.Key() {
+		case tcell.KeyEsc:
+			pages.SwitchToPage("main")
+			app.SetFocus(pages)
+			return nil
+
+		case tcell.KeyTab:
+			switch app.GetFocus() {
+			case list:
+				app.SetFocus(timeInput)
+			case timeInput:
+				app.SetFocus(fileDropDown)
+			case fileDropDown:
+				app.SetFocus(addButton)
+			default:
+				app.SetFocus(list)
+			}
+			return nil
+		}
+
+		if app.GetFocus() == list {
+			switch ev.Rune() {
+			case 'd':
+				del(list.GetCurrentItem())
+				return nil
+
+			case 'u':
+				refresh()
+				return nil
+
+			case 'a':
+				app.SetFocus(timeInput)
+				return nil
+			}
+		}
+
+		return ev
+	})
+
+	return root
 }

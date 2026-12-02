@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -178,16 +179,25 @@ const htmlPage = `
             <button class="day-btn" id="btn-Vasárnap" onclick="setDay('Vasárnap')">V</button>
         </div>
         <h4 id="currentDayDisplay">Nap: Hétfő</h4>
-        <input id="timeInput" placeholder="ÓÓPPMM">
+        <input id="timeInput" placeholder="ÓÓ:PP:MM">
         <button onclick="addTime()">Hozzáadás</button>
         <div id="timesList" style="max-height: 200px; overflow-y: auto;"></div>
     </div>
 
     <div class="card">
         <h3>Rövid időpontok</h3>
-        <input id="shortInput" placeholder="ÓÓPPMM">
+        <input id="shortInput" placeholder="ÓÓ:PP:MM">
         <button onclick="addShort()">Hozzáadás</button>
         <div id="shortTimesList" style="max-height: 150px; overflow-y: auto;"></div>
+    </div>
+
+    <div class="card">
+        <h3>Egyedi hang időponthoz</h3>
+        <p>Másold az MP3 fájlokat a program melletti sounds mappába</p>
+        <input id="audioTime" placeholder="ÓÓ:PP:MM (pl. 07:55:00)">
+        <select id="audioFileSelect"><option value="">Helyi MP3 kiválasztása...</option></select>
+        <button onclick="assignScheduledAudio()">Hozzárendelés</button>
+        <div id="audioList" class="list-box"></div>
     </div>
 
     <div class="card">
@@ -196,13 +206,6 @@ const htmlPage = `
        oninput="this.value = this.value.replace(/[^a-zA-Z0-9]/g, '')">
         <button onclick="createFile()">Új fájl létrehozása</button>
         <div id="filesList" style="max-height: 150px; overflow-y: auto; margin-top:10px;"></div>
-    </div>
-    <div class="card">
-    <h3>Felülírások</h3>
-    <input id="overrideDate" placeholder="ÉÉHHNN">
-    <input id="overrideTimes" placeholder="ÓÓPPMM, ...">
-    <button onclick="addOverride()">Hozzáadás</button>
-    <div id="overrideList" style="max-height:200px; overflow-y:auto;"></div>
     </div>
 <div class="card">
     <h3>Időzített kapcsolás</h3>
@@ -288,49 +291,65 @@ const htmlPage = `
         } catch (e) { console.error("Status update error", e); }
     }
 
-async function loadOverrides() {
-    let res = await fetch('/api/overrides');
-    let data = await res.json();
 
-    let html = "";
-    Object.keys(data).forEach(d => {
-        let times = data[d];
-
-        let t = (times.length === 0)
-            ? "NONE (tiltva)"
-            : times.join(", ");
-
-        html += '<div class="time-item">' +
-            '<span>' + d + ' → ' + t + '</span>' +
-            '<button class="small-btn" onclick="deleteOverride(\'' + d + '\')">Törlés</button>' +
-            '</div>';
+async function loadLocalAudioFiles() {
+    const select = document.getElementById('audioFileSelect');
+    if (!select) return;
+    const previous = select.value;
+    try {
+        const res = await fetch('/api/local-audio-files');
+        if (!res.ok) throw new Error(await res.text());
+        const files = await res.json();
+        select.innerHTML = '<option value="">Helyi MP3 kiválasztása...</option>';
+        (files || []).forEach(name => {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            select.appendChild(option);
+        });
+        if ((files || []).includes(previous)) select.value = previous;
+    } catch (e) { console.error('Local MP3 list error:', e); }
+}
+async function loadAudioSchedules() {
+    const res = await fetch('/api/audio-schedules');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = document.getElementById('audioList');
+    if (!list) return;
+    list.innerHTML = '';
+    Object.keys(data || {}).sort().forEach(t => {
+        const row = document.createElement('div');
+        row.className = 'time-item';
+        const label = document.createElement('span');
+        label.textContent = t + ' → ' + data[t];
+        const del = document.createElement('button');
+        del.className = 'small-btn';
+        del.textContent = 'Törlés / Delete';
+        del.onclick = async () => {
+            await fetch('/api/delete-audio-schedule?t=' + encodeURIComponent(t));
+            loadAudioSchedules();
+    loadLocalAudioFiles();
+        };
+        row.appendChild(label); row.appendChild(del); list.appendChild(row);
     });
-
-    document.getElementById('overrideList').innerHTML = html;
 }
-
-async function addOverride() {
-    let date = document.getElementById('overrideDate').value;
-    let times = document.getElementById('overrideTimes').value;
-
-    if (!date) return;
-
-    await fetch('/api/add-override?date=' + date + '&times=' + encodeURIComponent(times));
-
-    document.getElementById('overrideDate').value = "";
-    document.getElementById('overrideTimes').value = "";
-
-    loadOverrides();
-}
-
-    async function deleteOverride(date) {
-    if (!confirm("Törlöd ezt a felülírást: " + date + "?")) return;
-
-    await fetch('/api/delete-override?date=' + date);
-    loadOverrides();
+async function assignScheduledAudio() {
+    const t = document.getElementById('audioTime').value.trim();
+    const select = document.getElementById('audioFileSelect');
+    const filename = select ? select.value : '';
+    if (!/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(t) || !filename) {
+        alert('Adj meg érvényes időpontot (HH:MM:SS) és válassz egy helyi MP3 fájlt!');
+        return;
     }
+    const assign = await fetch('/api/add-audio-schedule?t=' + encodeURIComponent(t) + '&file=' + encodeURIComponent(filename));
+    if (!assign.ok) { alert(await assign.text()); return; }
+    document.getElementById('audioTime').value = '';
+    select.value = '';
+    loadAudioSchedules();
+    loadLocalAudioFiles();
+}
 
-    async function loadTimes() {
+async function loadTimes() {
         let res = await fetch('/api/times');
         let data = await res.json();
         let list = data[currentDay] || [];
@@ -604,8 +623,9 @@ async function changePassword() {
     setDay('Hétfő');
     loadFiles();
     loadShortTimes();
+    loadAudioSchedules();
+    loadLocalAudioFiles();
     initWS();
-    loadOverrides();
     refreshToggles();
     loadUsers();
     
@@ -794,16 +814,25 @@ const htmlPageEng = `
             <button class="day-btn" id="btn-Vasárnap" onclick="setDay('Vasárnap')">V</button>
         </div>
         <h4 id="currentDayDisplay">Day: Monday</h4>
-        <input id="timeInput" placeholder="HHMMSS">
+        <input id="timeInput" placeholder="HH:MM:SS">
         <button onclick="addTime()">Add</button>
         <div id="timesList" style="max-height: 200px; overflow-y: auto;"></div>
     </div>
 
     <div class="card">
         <h3>Short times</h3>
-        <input id="shortInput" placeholder="HHMMSS">
+        <input id="shortInput" placeholder="HH:MM:SS">
         <button onclick="addShort()">Add</button>
         <div id="shortTimesList" style="max-height: 150px; overflow-y: auto;"></div>
+    </div>
+
+    <div class="card">
+        <h3>Custom sound by time</h3>
+        <p>Copy MP3 files to the sounds folder to select them here</p>
+        <input id="audioTime" placeholder="HH:MM:SS (e.g. 07:55:00)">
+        <select id="audioFileSelect"><option value="">Select a local MP3...</option></select>
+         <button onclick="assignScheduledAudio()">Assign sound</button>
+        <div id="audioList" class="list-box"></div>
     </div>
 
     <div class="card">
@@ -812,13 +841,6 @@ const htmlPageEng = `
        oninput="this.value = this.value.replace(/[^a-zA-Z0-9]/g, '')">
         <button onclick="createFile()">Create new file</button>
         <div id="filesList" style="max-height: 150px; overflow-y: auto; margin-top:10px;"></div>
-    </div>
-    <div class="card">
-    <h3>Overrides</h3>
-    <input id="overrideDate" placeholder="YYMMDD">
-    <input id="overrideTimes" placeholder="HHMMSS, ...">
-    <button onclick="addOverride()">Add</button>
-    <div id="overrideList" style="max-height:200px; overflow-y:auto;"></div>
     </div>
 <div class="card">
     <h3>Scheduled switching</h3>
@@ -899,49 +921,65 @@ const htmlPageEng = `
         } catch (e) { console.error("Status update error", e); }
     }
 
-async function loadOverrides() {
-    let res = await fetch('/api/overrides');
-    let data = await res.json();
 
-    let html = "";
-    Object.keys(data).forEach(d => {
-        let times = data[d];
-
-        let t = (times.length === 0)
-            ? "NONE (disabled)"
-            : times.join(", ");
-
-        html += '<div class="time-item">' +
-            '<span>' + d + ' → ' + t + '</span>' +
-            '<button class="small-btn" onclick="deleteOverride(\'' + d + '\')">Delete</button>' +
-            '</div>';
+async function loadLocalAudioFiles() {
+    const select = document.getElementById('audioFileSelect');
+    if (!select) return;
+    const previous = select.value;
+    try {
+        const res = await fetch('/api/local-audio-files');
+        if (!res.ok) throw new Error(await res.text());
+        const files = await res.json();
+        select.innerHTML = '<option value="">Helyi MP3 kiválasztása...</option>';
+        (files || []).forEach(name => {
+            const option = document.createElement('option');
+            option.value = name;
+            option.textContent = name;
+            select.appendChild(option);
+        });
+        if ((files || []).includes(previous)) select.value = previous;
+    } catch (e) { console.error('Local MP3 list error:', e); }
+}
+async function loadAudioSchedules() {
+    const res = await fetch('/api/audio-schedules');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = document.getElementById('audioList');
+    if (!list) return;
+    list.innerHTML = '';
+    Object.keys(data || {}).sort().forEach(t => {
+        const row = document.createElement('div');
+        row.className = 'time-item';
+        const label = document.createElement('span');
+        label.textContent = t + ' → ' + data[t];
+        const del = document.createElement('button');
+        del.className = 'small-btn';
+        del.textContent = 'Törlés / Delete';
+        del.onclick = async () => {
+            await fetch('/api/delete-audio-schedule?t=' + encodeURIComponent(t));
+            loadAudioSchedules();
+    loadLocalAudioFiles();
+        };
+        row.appendChild(label); row.appendChild(del); list.appendChild(row);
     });
-
-    document.getElementById('overrideList').innerHTML = html;
 }
-
-async function addOverride() {
-    let date = document.getElementById('overrideDate').value;
-    let times = document.getElementById('overrideTimes').value;
-
-    if (!date) return;
-
-    await fetch('/api/add-override?date=' + date + '&times=' + encodeURIComponent(times));
-
-    document.getElementById('overrideDate').value = "";
-    document.getElementById('overrideTimes').value = "";
-
-    loadOverrides();
-}
-
-    async function deleteOverride(date) {
-    if (!confirm("Delete this override: " + date + "?")) return;
-
-    await fetch('/api/delete-override?date=' + date);
-    loadOverrides();
+async function assignScheduledAudio() {
+    const t = document.getElementById('audioTime').value.trim();
+    const select = document.getElementById('audioFileSelect');
+    const filename = select ? select.value : '';
+    if (!/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(t) || !filename) {
+        alert('Adj meg érvényes időpontot (HH:MM:SS) és válassz egy helyi MP3 fájlt!');
+        return;
     }
+    const assign = await fetch('/api/add-audio-schedule?t=' + encodeURIComponent(t) + '&file=' + encodeURIComponent(filename));
+    if (!assign.ok) { alert(await assign.text()); return; }
+    document.getElementById('audioTime').value = '';
+    select.value = '';
+    loadAudioSchedules();
+    loadLocalAudioFiles();
+}
 
-    async function loadTimes() {
+async function loadTimes() {
         let res = await fetch('/api/times');
         let data = await res.json();
         let list = data[currentDay] || [];
@@ -1215,8 +1253,9 @@ async function changePassword() {
     setDay('Hétfő');
     loadFiles();
     loadShortTimes();
+    loadAudioSchedules();
+    loadLocalAudioFiles();
     initWS();
-    loadOverrides();
     refreshToggles();
     loadUsers();
     
@@ -1767,56 +1806,67 @@ func startWebServer() {
 		addLog(fmt.Sprintf("WEB: api-shorttimedel - %s", u.Username))
 		w.Write([]byte("ok"))
 	})))
-	mux.HandleFunc("/api/add-override", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
 
-		dateStr := strings.TrimSpace(r.URL.Query().Get("date"))
-		rawTimes := strings.TrimSpace(r.URL.Query().Get("times"))
+	mux.HandleFunc("/api/audio-schedules", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		audioSchedulesMu.RLock()
+		defer audioSchedulesMu.RUnlock()
+		result := make(map[string]string, len(audioSchedules))
+		for t, filename := range audioSchedules {
+			result[t] = filename
+		}
+		_ = json.NewEncoder(w).Encode(result)
+	})))
 
-		parsedDate, err := time.Parse("060102", dateStr)
-		if err != nil {
-			http.Error(w, "invalid date", 400)
+	mux.HandleFunc("/api/local-audio-files", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		entries, err := os.ReadDir("sounds")
+		if err != nil && !os.IsNotExist(err) {
+			http.Error(w, "A helyi hangfájlok listája nem olvasható", http.StatusInternalServerError)
 			return
 		}
-
-		if parsedDate.Before(time.Now().AddDate(0, 0, -1)) {
-			http.Error(w, "past date not allowed", 400)
-			return
-		}
-
-		var times []string
-		for _, t := range strings.Split(rawTimes, ",") {
-			t = strings.TrimSpace(t)
-			if t == "" {
+		files := make([]string, 0)
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".mp3") {
 				continue
 			}
-			times = append(times, t)
+			files = append(files, entry.Name())
 		}
+		_ = json.NewEncoder(w).Encode(files)
+	})))
 
-		dateOverridesMu.Lock()
-		dateOverrides[dateStr] = append(dateOverrides[dateStr], times...)
-		dateOverridesMu.Unlock()
-
-		saveTimesToFile()
-		addLog(fmt.Sprintf("WEB: api-addoverride - %s", u.Username))
+	mux.HandleFunc("/api/add-audio-schedule", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		t := strings.TrimSpace(r.URL.Query().Get("t"))
+		localName := strings.TrimSpace(r.URL.Query().Get("file"))
+		if _, err := time.Parse("15:04:05", t); err != nil {
+			http.Error(w, "Hibás időpont", 400)
+			return
+		}
+		if localName == "" || filepath.Base(localName) != localName || !strings.EqualFold(filepath.Ext(localName), ".mp3") {
+			http.Error(w, "Csak a sounds mappában található helyi MP3 választható", 400)
+			return
+		}
+		filename := filepath.Join("sounds", localName)
+		info, err := os.Stat(filename)
+		if err != nil || !info.Mode().IsRegular() {
+			http.Error(w, "A helyi MP3 fájl nem található", 400)
+			return
+		}
+		audioSchedulesMu.Lock()
+		audioSchedules[t] = filename
+		audioSchedulesMu.Unlock()
+		saveAllConfig()
+		addLog(fmt.Sprintf("WEB: audio schedule %s by %s", t, u.Username))
 		w.Write([]byte("ok"))
 	})))
-	mux.HandleFunc("/api/delete-override", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
-		dateStr := r.URL.Query().Get("date")
 
-		dateOverridesMu.Lock()
-		delete(dateOverrides, dateStr)
-		dateOverridesMu.Unlock()
-
-		saveTimesToFile()
-		addLog(fmt.Sprintf("WEB: api-deloverride - %s", u.Username))
+	mux.HandleFunc("/api/delete-audio-schedule", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
+		t := strings.TrimSpace(r.URL.Query().Get("t"))
+		audioSchedulesMu.Lock()
+		delete(audioSchedules, t)
+		audioSchedulesMu.Unlock()
+		saveAllConfig()
 		w.Write([]byte("ok"))
 	})))
-	mux.HandleFunc("/api/overrides", auth(require(RoleViewer, func(w http.ResponseWriter, r *http.Request, u WebUser) {
-		dateOverridesMu.RLock()
-		defer dateOverridesMu.RUnlock()
 
-		json.NewEncoder(w).Encode(dateOverrides)
-	})))
 	mux.HandleFunc("/api/add-toggle", auth(require(RoleOperator, func(w http.ResponseWriter, r *http.Request, u WebUser) {
 
 		dtStr := strings.TrimSpace(r.URL.Query().Get("dt"))
@@ -2031,27 +2081,27 @@ func startWebServer() {
 		conn.Close()
 	}))
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-	filePath := "br.ico"
+		filePath := "br.ico"
 
-	f, err := os.Open(filePath)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer f.Close()
+		f, err := os.Open(filePath)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer f.Close()
 
-	stat, err := f.Stat()
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
+		stat, err := f.Stat()
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
 
-	w.Header().Set("Content-Type", "image/x-icon")
-	http.ServeContent(w, r, "br.ico", stat.ModTime(), f)
+		w.Header().Set("Content-Type", "image/x-icon")
+		http.ServeContent(w, r, "br.ico", stat.ModTime(), f)
 	})
-	
+
 	var serverStartedAt = time.Now()
-	
+
 	var webAddr string
 	host := "0.0.0.0"
 	if webLocalOnly {
@@ -2067,8 +2117,8 @@ func startWebServer() {
 
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
-			w.Header().Set("Server", "BellRinger/IWS 10.1 SECURE")
-			w.Header().Set("X-Backend-Server", "BellRinger/IWS 10.1 SECURE")
+			w.Header().Set("Server", "BellRinger/IWS 11 SECURE")
+			w.Header().Set("X-Backend-Server", "BellRinger/IWS 11 SECURE")
 			w.Header().Set("X-Started-At", serverStartedAt.Format(time.RFC3339))
 
 			mux.ServeHTTP(w, r)
