@@ -303,7 +303,16 @@ A szkript automatikusan létrehoz egy parancsikont a Windows Indítópult (Start
 
 Ez a licenc a projekt összes korábbi verziójára is vonatkozik.
 
-Nevezd meg! – Ne add el! – Ne változtasd!
+© Vaskó Péter, SCARIFF.HU
+JOGOK FENTTARTVA!
+Kizárólagos CC-BY-NC-ND licensz alatt!
+
+A kiadvány és szoftver szabadon terjeszthető, viszont minden módosítás szigorúan tiltott!
+
+A szoftver és dokumentáció használata módosított környezetben súlyos licencszerződés szegés, szoftver működésének azonnali visszavételével járhat!
+
+A szoftver használatával automatikusan elfogadja a licencszerződést
+
 
 ---
 
@@ -617,7 +626,15 @@ The script will automatically create a shortcut in the Windows Startup folder, e
 
 This license applies to all previous project versions as well.
 
-Attribution – NonCommercial – NoDerivatives
+© Vaskó Péter, SCARIFF.HU
+ALL RIGHTS RESERVED!
+Licensed exclusively under CC-BY-NC-ND!
+
+This publication and software may be freely distributed; however, any modification is strictly prohibited!
+
+Using the software and documentation in a modified environment constitutes a serious breach of the license agreement and may result in the immediate revocation of the right to use the software!
+
+By using the software, you automatically accept the license agreement.
 
 ---
 
