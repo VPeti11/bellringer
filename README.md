@@ -286,7 +286,21 @@ A vészleállítás:
 
 ---
 
-## Automatikus indítás bejelentkezéskor
+## Telepítés és automatikus indítás (Linux) - Ajánlott környezet
+
+Ha a programot Linux környezetben, friss **Debian 13** rendszeren szeretné használni és automatizálni, kövesse az alábbi lépéseket:
+
+1. Telepítsen egy friss **Debian 13** operációs rendszert **LXQt** asztali környezettel.
+2. Töltse le a `bellringer-lxqt.sh` scriptet
+3. Futtassa a telepítő és beállító szkriptet rendszergazdai (`sudo`) jogosultsággal:
+
+   ```bash
+   chmod +x bellringer-lxqt.sh
+   sudo ./bellringer-lxqt.sh
+
+---
+
+## Automatikus indítás bejelentkezéskor (Windows)
 
 Ha szeretné, hogy a program a számítógép bekapcsolása és a felhasználó bejelentkezése után automatikusan elinduljon, kövesse az alábbi lépést:
 
@@ -609,7 +623,21 @@ Emergency stop:
 
 ---
 
-## Automatic Startup on Login
+## Installation and Auto-Start (Linux) - Recommended Environment
+
+If you want to use and automate the program in a Linux environment on a fresh **Debian 13** system, follow these steps:
+
+1. Install a fresh **Debian 13** operating system with the **LXQt** desktop environment.
+2. Download the `bellringer-lxqt.sh` script.
+3. Run the installation and setup script with administrator (`sudo`) privileges:
+
+   ```bash
+   chmod +x bellringer-lxqt.sh
+   sudo ./bellringer-lxqt.sh
+
+---
+
+## Automatic Startup on Login (Windows)
 
 If you want the program to launch automatically after the computer turns on and the user logs in, follow these steps:
 
