@@ -27,7 +27,7 @@ chmod +x /bellringer/bellringer
 cat << 'EOF' > /start.sh
 #!/bin/bash
 cd /bellringer
-rm -f log.txt
+sudo rm -f log.txt
 sudo ./bellringer || true
 sudo systemctl restart sddm
 EOF
@@ -102,5 +102,47 @@ if [ -f /etc/xdg/openbox/rc.xml ]; then
 fi
 
 chown -R bellringer:bellringer "$USER_HOME"
+
+cat > /usr/local/bin/bellringer-check.sh <<'EOF'
+#!/bin/bash
+
+LOG_FILE="/bellringer/log.txt"
+LIMIT=$((50 * 1024 * 1024))
+
+if [ -f "$LOG_FILE" ]; then
+    SIZE=$(stat -c%s "$LOG_FILE")
+
+    if [ "$SIZE" -ge "$LIMIT" ]; then
+        echo "Log file elérte az 50 MB-ot. Bellringer leállítása."
+        pkill bellringer || true
+    fi
+fi
+EOF
+
+chmod +x /usr/local/bin/bellringer-check.sh
+
+cat > /etc/systemd/system/bellringer-check.service <<'EOF'
+[Unit]
+Description=Bellringer log size checker
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bellringer-check.sh
+EOF
+
+cat > /etc/systemd/system/bellringer-check.timer <<'EOF'
+[Unit]
+Description=Daily Bellringer log checker
+
+[Timer]
+OnCalendar=*-*-* 00:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now bellringer-check.timer
 
 systemctl restart sddm
