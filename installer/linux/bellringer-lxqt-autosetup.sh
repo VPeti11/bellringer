@@ -7,8 +7,15 @@ if [ "$EUID" -ne 0 ]; then
     exit 1
 fi
 
-apt-get update
-apt-get install -y git sudo x11-xserver-utils wmctrl xdotool
+if command -v apt-get &> /dev/null; then
+    apt-get update
+    apt-get install -y git sudo x11-xserver-utils wmctrl xdotool qterminal
+elif command -v dnf &> /dev/null; then
+    dnf install -y git sudo xset wmctrl xdotool qterminal
+else
+    echo "Nem támogatott csomagkezelő (sem apt-get, sem dnf nem található)."
+    exit 1
+fi
 
 if ! id "bellringer" &>/dev/null; then
     /usr/sbin/useradd -m -s /bin/bash bellringer
