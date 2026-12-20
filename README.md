@@ -291,7 +291,7 @@ A vészleállítás:
 Ha a programot Linux környezetben, friss **Debian 13** rendszeren szeretné használni és automatizálni, kövesse az alábbi lépéseket:
 
 1. Telepítsen egy friss **Debian 13** operációs rendszert **LXQt** asztali környezettel.
-2. Töltse le a `bellringer-lxqt.sh` scriptet
+2. Töltse le a `bellringer-lxqt-autosetup.sh` scriptet
 3. Futtassa a telepítő és beállító szkriptet rendszergazdai (`sudo`) jogosultsággal:
 
    ```bash
